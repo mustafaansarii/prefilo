@@ -1,0 +1,221 @@
+/** Core data model. Keep this file dependency-free so it can be shared by every entrypoint. */
+
+export interface Contact {
+  fullName: string;
+  headline: string;
+  email: string;
+  phone: string;
+  location: string;
+  linkedin: string;
+  github: string;
+  portfolio: string;
+}
+
+export interface Experience {
+  id: string;
+  company: string;
+  title: string;
+  location: string;
+  startDate: string;
+  endDate: string;
+  current: boolean;
+  description: string;
+}
+
+export interface Education {
+  id: string;
+  degree: string;
+  school: string;
+  location: string;
+  startDate: string;
+  endDate: string;
+  details: string;
+}
+
+export interface Project {
+  id: string;
+  name: string;
+  description: string;
+  technologies: string;
+  link: string;
+}
+
+export interface Preferences {
+  noticePeriod: string;
+  expectedSalary: string;
+  currentSalary: string;
+  workAuthorization: string;
+  relocation: '' | 'yes' | 'no' | 'open';
+  onsite: '' | 'yes' | 'no' | 'open';
+  travel: '' | 'yes' | 'no' | 'open';
+  currentlyAttendingCollege: '' | 'yes' | 'no';
+}
+
+export interface Profile {
+  version: number;
+  updatedAt: string;
+  contact: Contact;
+  summary: string;
+  /** Factual achievements and distinctions; used later for grounded AI answers. */
+  highlights: string[];
+  totalExperience: string;
+  experience: Experience[];
+  education: Education[];
+  skills: string[];
+  projects: Project[];
+  preferences: Preferences;
+}
+
+export interface ResumeRecord {
+  id: string;
+  label: string;
+  fileName: string;
+  fileSize: number;
+  mimeType: string;
+  createdAt: string;
+  /** Plain text extracted from the CV, kept for parsing/debugging. */
+  text: string;
+  /** Structured JSON produced from this CV (AI when enabled, otherwise local parsing). */
+  profile: Profile;
+  /** Exact JSON text that was produced, kept so it can be downloaded or re-imported. */
+  parsedJson?: string;
+  parser?: 'ai' | 'local';
+  parsedAt?: string;
+  /** Original file bytes, stored locally for the future upload step. */
+  file: Blob;
+}
+
+/** A locally remembered answer to an application question, reused on later forms. */
+export interface AnswerRecord {
+  id: string;
+  /** Normalized question text, used to find the same question on another form. */
+  question: string;
+  label: string;
+  answer: string;
+  kind: string;
+  source: 'profile' | 'ai' | 'manual';
+  uses: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface Settings {
+  key: 'main';
+  selectedResumeId: string | null;
+  /** AI is opt-in for custom application questions and the assistant. */
+  aiEnabled: boolean;
+  aiProvider: 'none' | 'openai-compatible';
+  aiEndpoint: string;
+  aiModel: string;
+  /** Stored only in this browser profile; sent directly to the configured endpoint. */
+  aiApiKey: string;
+  /** Separate opt-in: CV text is a larger disclosure than a profile, so it needs its own switch. */
+  aiParseCv: boolean;
+  /** User-written guidance for ordinary fields. It cannot relax the safety rules. */
+  aiInstructions: string;
+  /** Hard guarantee: the extension never presses a final submit button. */
+  manualSubmissionOnly: true;
+}
+
+export interface ParseWarning {
+  section: string;
+  message: string;
+}
+
+export interface ParseResult {
+  profile: Profile;
+  rawText: string;
+  warnings: ParseWarning[];
+}
+
+/** Reserved for phase 5 — created now so the schema doesn't need a later migration. */
+export type ApplicationStatus =
+  | 'saved'
+  | 'filling'
+  | 'ready-to-submit'
+  | 'applied'
+  | 'interview'
+  | 'rejected'
+  | 'offer';
+
+export type AnswerSource = 'profile' | 'ai' | 'remembered' | 'manual';
+
+export interface ApplicationFieldRecord {
+  label: string;
+  question: string;
+  answer: string;
+  kind: string;
+  source: AnswerSource;
+}
+
+/** Snapshot of the page and fill result that produced an application record. */
+export interface ApplicationContext {
+  pageTitle: string;
+  jobTitle: string;
+  company: string;
+  jobDescription: string;
+  url: string;
+  filledAt: string;
+  counts: { filled: number; missing: number; uncertain: number; skipped: number };
+  checksSummary: string;
+  frames: number;
+}
+
+export interface ApplicationRecord {
+  id: string;
+  company: string;
+  position: string;
+  jobUrl: string;
+  createdAt: string;
+  updatedAt: string;
+  submittedAt: string | null;
+  resumeId: string | null;
+  status: ApplicationStatus;
+  notes: string;
+  /** Local copy of the job description, used as AI context on later forms. */
+  jobDescription: string;
+  /** Every answer filled on this application, kept for reuse. */
+  fields: ApplicationFieldRecord[];
+  /** Page/job snapshot used as context on later applications. */
+  context: ApplicationContext;
+}
+
+export const PROFILE_VERSION = 1;
+
+export function emptyProfile(): Profile {
+  return {
+    version: PROFILE_VERSION,
+    updatedAt: new Date().toISOString(),
+    contact: {
+      fullName: '',
+      headline: '',
+      email: '',
+      phone: '',
+      location: '',
+      linkedin: '',
+      github: '',
+      portfolio: '',
+    },
+    summary: '',
+    highlights: [],
+    totalExperience: '',
+    experience: [],
+    education: [],
+    skills: [],
+    projects: [],
+    preferences: {
+      noticePeriod: '',
+      expectedSalary: '',
+      currentSalary: '',
+      workAuthorization: '',
+      relocation: '',
+      onsite: '',
+      travel: '',
+      currentlyAttendingCollege: '',
+    },
+  };
+}
+
+export function newId(): string {
+  return globalThis.crypto?.randomUUID?.() ?? `id-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+}

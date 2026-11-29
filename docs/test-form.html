@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Job Autofill — generic test form</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 640px; margin: 40px auto; padding: 0 16px; color: #0f172a; }
+    h1 { font-size: 20px; }
+    form { border: 1px solid #e2e8f0; border-radius: 12px; padding: 20px; display: grid; gap: 14px; }
+    label { display: grid; gap: 5px; font-size: 13px; font-weight: 600; }
+    input, select, textarea { padding: 9px; border: 1px solid #cbd5e1; border-radius: 8px; font: inherit; }
+    fieldset { border: 1px solid #e2e8f0; border-radius: 8px; }
+    .note { background: #fffbeb; padding: 10px 12px; border-radius: 8px; font-size: 13px; }
+    button { padding: 10px 16px; border: 0; border-radius: 8px; background: #334155; color: white; font-weight: 600; }
+  </style>
+</head>
+<body>
+  <h1>Generic application form (test page)</h1>
+  <p class="note">This page exists to test the extension. Do not submit it — the extension will never press Submit for you.</p>
+  <form onsubmit="event.preventDefault(); alert('Test form submitted manually.');">
+    <label>Full name <input id="name" name="fullName" type="text" /></label>
+    <label>Email address <input id="email" name="email" type="email" /></label>
+    <label>Phone number <input id="phone" name="phone" type="tel" /></label>
+    <label>City <input id="city" name="city" type="text" /></label>
+    <label>LinkedIn <input id="linkedin" name="linkedin" type="url" /></label>
+    <label>Current company <input id="company" name="currentCompany" type="text" /></label>
+    <label>Years of experience
+      <select id="experience" name="experience">
+        <option value="">Select…</option>
+        <option value="0">0-1 years</option>
+        <option value="1">1-2 years</option>
+        <option value="3">3-5 years</option>
+      </select>
+    </label>
+    <fieldset>
+      <legend>Work authorization</legend>
+      <label><input type="radio" name="authorized" value="yes" /> Yes</label>
+      <label><input type="radio" name="authorized" value="no" /> No</label>
+    </fieldset>
+    <label><input type="checkbox" name="relocate" /> I am willing to relocate</label>
+    <label><input type="checkbox" name="terms" /> I agree to the terms and conditions</label>
+    <label>Professional summary <textarea id="summary" name="summary" rows="4"></textarea></label>
+    <label>Why do you want to join us? <textarea id="why" name="why" rows="3"></textarea></label>
+    <label>Resume (PDF) <input id="resume" name="resume" type="file" accept=".pdf,.docx" /></label>
+    <button type="submit">Submit (manual only)</button>
+  </form>
+
+  <h2>Edge-case fixtures</h2>
+  <p class="note">These exercise custom comboboxes, duplicate radio names, multiple uploads, open shadow DOM and an embedded iframe.</p>
+  <div class="form-group">
+    <label>Country (custom combobox)
+      <input id="country" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="country-list" placeholder="Search countries" />
+    </label>
+    <ul id="country-list" role="listbox" hidden>
+      <li role="option" id="country-in" data-value="IN">India</li>
+      <li role="option" id="country-us" data-value="US">United States</li>
+    </ul>
+  </div>
+  <fieldset>
+    <legend>Are you authorized to work?</legend>
+    <label><input type="radio" name="decision" value="yes" /> Yes</label>
+    <label><input type="radio" name="decision" value="no" /> No</label>
+  </fieldset>
+  <fieldset>
+    <legend>Are you willing to travel?</legend>
+    <label><input type="radio" name="decision" value="yes" /> Yes</label>
+    <label><input type="radio" name="decision" value="no" /> No</label>
+  </fieldset>
+  <label>Cover letter <input id="cover-letter" type="file" accept=".pdf,.doc" /></label>
+  <div id="shadow-host"></div>
+  <iframe title="Embedded application step" style="width:100%;min-height:110px;border:1px solid #e2e8f0;border-radius:8px"
+    srcdoc="&lt;form&gt;&lt;label&gt;Embedded email &lt;input id='embedded-email' type='email' name='email' /&gt;&lt;/label&gt;&lt;label&gt;Embedded city &lt;input id='embedded-city' type='text' name='city' /&gt;&lt;/label&gt;&lt;/form&gt;"></iframe>
+  <script>
+    const host = document.getElementById('shadow-host');
+    const root = host.attachShadow({ mode: 'open' });
+    root.innerHTML = '<label>LinkedIn in shadow root <input type="url" name="linkedin" /></label>';
+    const combo = document.getElementById('country');
+    const list = document.getElementById('country-list');
+    combo.addEventListener('click', () => {
+      list.hidden = false;
+      combo.setAttribute('aria-expanded', 'true');
+    });
+    list.addEventListener('click', (event) => {
+      const option = event.target.closest('[role="option"]');
+      if (!option) return;
+      combo.value = option.textContent;
+      combo.setAttribute('aria-activedescendant', option.id);
+      list.hidden = true;
+      combo.setAttribute('aria-expanded', 'false');
+    });
+  </script>
+</body>
+</html>
