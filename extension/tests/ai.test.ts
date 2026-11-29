@@ -14,6 +14,7 @@ const settings: Settings = {
   aiApiKey: 'gsk_test',
   aiParseCv: false,
   aiInstructions: '',
+  autoFill: true,
   manualSubmissionOnly: true,
 };
 

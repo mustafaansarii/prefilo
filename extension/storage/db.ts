@@ -63,6 +63,7 @@ export function defaultSettings(): Settings {
     aiApiKey: '',
     aiParseCv: false,
     aiInstructions: '',
+    autoFill: true,
     manualSubmissionOnly: true,
   };
 }

@@ -8,7 +8,8 @@ import type { Settings } from '../types/profile';
 const settings: Settings = {
   key: 'main', selectedResumeId: null, aiEnabled: true, aiProvider: 'openai-compatible',
   aiEndpoint: GROQ_ENDPOINT, aiModel: GROQ_MODEL, aiApiKey: 'gsk_test', aiParseCv: false,
-  aiInstructions: '', manualSubmissionOnly: true,
+  aiInstructions: '', autoFill: true,
+  manualSubmissionOnly: true,
 };
 
 afterEach(() => {

@@ -7,6 +7,7 @@ const settings: Settings = {
   key: 'main', selectedResumeId: null, aiEnabled: true, aiProvider: 'openai-compatible',
   aiEndpoint: 'https://api.groq.com/openai/v1/chat/completions', aiModel: 'openai/gpt-oss-20b',
   aiApiKey: 'gsk_test', aiParseCv: true, aiInstructions: 'Prefer recent backend work.',
+  autoFill: true,
   manualSubmissionOnly: true,
 };
 

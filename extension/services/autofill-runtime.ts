@@ -72,7 +72,7 @@ async function handleMessage(message: unknown) {
 
   if (type === 'JAA_FILL') {
     const request = message as FillRequest;
-    return autofillPage(request.profile, request.includeResume);
+    return autofillPage(request.profile, request.includeResume, { onlyEmpty: request.onlyEmpty });
   }
   if (type === 'JAA_APPLY_FIELDS') {
     const request = message as ApplyFieldsRequest;

@@ -182,7 +182,7 @@ export function resumeScore(input: HTMLInputElement): number {
   ].filter(Boolean).join(' ');
   const wrapper = textOf(input.closest('.form-group, .field, [role="group"], li'));
   const nearby = `${explicit} ${wrapper}`;
-  const accept = input.accept.toLowerCase();
+  const accept = (input.accept ?? input.getAttribute('accept') ?? '').toLowerCase();
 
   if (RESUME_WORDS.test(explicit)) score += 5;
   else if (RESUME_WORDS.test(wrapper)) score += 3;

@@ -65,8 +65,8 @@ export function localChatAnswer(question: string, report?: FillReport): string {
 
   if (!report) {
     return [
-      'No fill report yet. Open the job page, press **Fill this form now** (or Alt + F), then ask me again.',
-      'Nothing is filled on page load, and I never submit the form for you.',
+      'No fill report yet. Open the job page and wait for auto-fill, or press **Fill this form now** (or Alt + F), then ask me again.',
+      'Auto-fill only fills empty fields on detected job forms, and I never submit the form for you.',
     ].join('\n');
   }
 

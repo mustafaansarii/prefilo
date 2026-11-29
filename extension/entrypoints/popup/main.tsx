@@ -18,6 +18,7 @@ function Popup() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [aiEnabled, setAiEnabled] = useState(false);
+  const [autoFill, setAutoFill] = useState(false);
   const [chatOpen, setChatOpen] = useState(false);
   const [chatBusy, setChatBusy] = useState(false);
   const [chatInput, setChatInput] = useState('');
@@ -36,6 +37,7 @@ function Popup() {
       setPage({ host, supported });
       const settings = await getSettings();
       setAiEnabled(settings.aiEnabled && settings.aiProvider === 'openai-compatible' && Boolean(settings.aiApiKey));
+      setAutoFill(settings.autoFill);
       const saved = await browser.runtime.sendMessage({ type: 'JAA_REPORT_GET' }) as FillReport | null;
       // Only restore an exact tab/URL match — a different job on the same host must not show stale fields.
       if (saved?.url === url && saved.tabId === tab?.id && supported) setReport(saved);
@@ -155,7 +157,9 @@ function Popup() {
               </div>
             ) : (
               <p className="mt-2 max-w-[300px] text-[11px] leading-relaxed text-white/75">
-                Nothing is filled until you ask. Review every answer on the page, then submit it yourself.
+                {autoFill
+                  ? 'Auto-fill is on for detected job forms. Review every answer on the page, then submit it yourself.'
+                  : 'Auto-fill is off. Press Fill when you are ready, review every answer, then submit it yourself.'}
               </p>
             )}
 

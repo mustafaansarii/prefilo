@@ -219,7 +219,7 @@ export function Dashboard() {
                   <p className="text-[10px] font-bold uppercase tracking-[.22em] text-white/60">Ready when you are</p>
                   <h2 className="mt-2 text-2xl font-bold leading-tight tracking-tight sm:text-3xl">Apply faster, without giving up control.</h2>
                   <p className="mt-3 text-sm leading-relaxed text-white/75">
-                    Your profile, CV and every answer stay in this browser. Press Fill on a job page — or Alt + F — then review and submit it yourself.
+                    Your profile, CV and every answer stay in this browser. Job application forms fill automatically — review everything, then submit it yourself.
                   </p>
                   <div className="mt-5 flex flex-wrap gap-2">
                     <Button size="sm" variant="secondary" onClick={() => go('cv')}><Upload size={14} /> {resume ? 'Replace CV' : 'Upload CV'}</Button>
@@ -261,7 +261,7 @@ export function Dashboard() {
               <div className="grid gap-3 sm:grid-cols-3">
                 {[
                   ['1', 'Add your CV', 'The original PDF and a structured JSON profile are stored locally. AI extraction is a separate opt-in.'],
-                  ['2', 'Press Fill', 'On any job form, use the popup button or Alt + F. Nothing is filled on page load.'],
+                  ['2', 'Open a job form', 'It fills automatically when a job application is detected. Use the popup button or Alt + F to refill.'],
                   ['3', 'Review & submit', 'Check colored outlines, fix anything, and press the site’s Submit button yourself.'],
                 ].map(([number, title, text]) => (
                   <div key={number} className="rounded-2xl border border-slate-100 bg-slate-50/70 p-4">
@@ -484,9 +484,15 @@ export function Dashboard() {
           </div>
         ) : (
           <div className="space-y-5">
-            <Card title="Manual filling" description="The extension never fills a form just because the page loaded." icon={<Zap size={18} />}>
-              <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs text-slate-600">
-                <p className="font-medium text-slate-800">Fill only when you ask for it:</p>
+            <Card title="Automatic filling" description="Choose whether detected job application forms fill as soon as they load." icon={<Zap size={18} />}>
+              <Toggle
+                checked={settings!.autoFill}
+                label="Auto-fill job application forms"
+                description="Only runs on pages that look like job applications, only fills empty fields, and never submits. Turn it off to fill only from the popup button or Alt + F."
+                onChange={(checked) => void patchSettings({ autoFill: checked })}
+              />
+              <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs text-slate-600">
+                <p className="font-medium text-slate-800">You can always refill manually:</p>
                 <ul className="mt-2 space-y-1">
                   <li>• Open the toolbar popup and press <strong>Fill this form now</strong>.</li>
                   <li>• Or press <strong>Alt + F</strong> on the job application page.</li>
@@ -497,7 +503,7 @@ export function Dashboard() {
 
             <Card title="Your data, your device" description="Profile and CV are stored in this browser's IndexedDB. There is no project server, account or analytics." icon={<ShieldCheck size={18} />}>
               <ul className="space-y-2 text-xs text-slate-600">
-                <li>• The page is read and filled only after you press Fill or the shortcut; never on page load.</li>
+                <li>• Auto-fill reads and fills job application pages when they load if the toggle above is on. It only fills empty fields and never submits.</li>
                 <li>• It never clicks Submit, and it never collects passwords or OTPs.</li>
                 <li>• Legal consent, newsletter and similar checkboxes are always left for you.</li>
                 <li>• Optional AI answers go directly from your browser to the endpoint you configure.</li>

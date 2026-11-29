@@ -13,12 +13,33 @@ const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 const YES = new Set(['yes', 'y', 'true', 'agree', 'i agree', 'authorized', 'eligible']);
 const NO = new Set(['no', 'n', 'false', 'not authorized', 'not eligible']);
 
+export interface AutofillOptions {
+  /** Auto-fill must not overwrite values the page or the user already entered. */
+  onlyEmpty?: boolean;
+}
+
 /** Fill matching fields, verify the page accepted each value, and report everything. */
-export async function autofillPage(profile: Profile, includeResume: boolean): Promise<FillReport> {
-  const fields = detectFields();
+export async function autofillPage(
+  profile: Profile,
+  includeResume: boolean,
+  options: AutofillOptions = {},
+): Promise<FillReport> {
+  const allFields = detectFields();
+  // In auto mode, decide up front which fields are already answered. This keeps
+  // AI and matcher work away from values the user or the portal supplied.
+  const skippedExisting = options.onlyEmpty ? allFields.filter(hasExistingValue) : [];
+  const fields = options.onlyEmpty ? allFields.filter((field) => !hasExistingValue(field)) : allFields;
   const job = readJobContext();
   const pageText = readPageText();
-  const results: FillResultField[] = [];
+  const results: FillResultField[] = skippedExisting.map((field) => {
+    highlight(field, 'skipped');
+    return toResult(
+      field,
+      'skipped',
+      readValue(field.element, field.kind),
+      'Already has a value — auto-fill left it untouched.',
+    );
+  });
   const [resume, useAi, answers] = await Promise.all([
     includeResume ? getResumeFile() : Promise.resolve(null),
     isAiEnabled(),
@@ -34,20 +55,20 @@ export async function autofillPage(profile: Profile, includeResume: boolean): Pr
       hints.set(field.id, match.reason);
       continue;
     }
-    await fillOne(field, match, resume, results);
+    await fillOne(field, match, resume, results, options.onlyEmpty);
   }
 
   if (pending.length) {
     await primeComboBoxOptions(pending);
     const ai = await requestAiAnswers(profile, pending.map((field) => toAiField(field, hints.get(field.id))), job, pageText);
     for (const field of pending) {
-      await fillOne(field, aiMatch(field, ai.answers[field.id] ?? '', ai.error), resume, results);
+      await fillOne(field, aiMatch(field, ai.answers[field.id] ?? '', ai.error), resume, results, options.onlyEmpty);
     }
   }
 
-  await watchForNewFields(fields, profile, includeResume, resume, useAi, answers, job, pageText, results);
+  await watchForNewFields(fields, profile, includeResume, resume, useAi, answers, job, pageText, results, options.onlyEmpty);
 
-  const order = new Map(fields.map((field, index) => [field.id, index]));
+  const order = new Map(allFields.map((field, index) => [field.id, index]));
   results.sort((a, b) => (order.get(a.id) ?? Number.MAX_SAFE_INTEGER) - (order.get(b.id) ?? Number.MAX_SAFE_INTEGER));
 
   return {
@@ -94,9 +115,25 @@ export async function applyValueEdits(edits: FieldEdit[]): Promise<FillResultFie
   return results;
 }
 
-async function fillOne(field: DetectedField, match: FieldMatch, resume: File | null, results: FillResultField[]): Promise<void> {
+async function fillOne(
+  field: DetectedField,
+  match: FieldMatch,
+  resume: File | null,
+  results: FillResultField[],
+  onlyEmpty = false,
+): Promise<void> {
   if (!field.element.isConnected) {
     results.push(toResult(field, 'uncertain', '', 'The page re-rendered this field before it could be filled — fill again.'));
+    return;
+  }
+  if (match.status === 'skipped') {
+    results.push(toResult(field, 'skipped', '', match.reason));
+    highlight(field, 'skipped');
+    return;
+  }
+  if (onlyEmpty && hasExistingValue(field)) {
+    results.push(toResult(field, 'skipped', readValue(field.element, field.kind), 'Already has a value — auto-fill left it untouched.'));
+    highlight(field, 'skipped');
     return;
   }
   if (match.status !== 'filled' || match.value === null) {
@@ -137,6 +174,31 @@ async function fillOne(field: DetectedField, match: FieldMatch, resume: File | n
   if (accepted) field.element.dataset.jaaAutoFilledAt = String(Date.now());
   results.push(result);
   highlight(field, result.status);
+}
+
+/** A real answer already on the page, not a prompt or an empty placeholder. */
+export function hasExistingValue(field: DetectedField): boolean {
+  if (field.kind === 'file') {
+    // An empty resume input is exactly what auto-fill should populate. The
+    // input's `value` is intentionally hidden, so inspect `files` instead.
+    const input = field.element as HTMLInputElement;
+    return Boolean(input.files?.length);
+  }
+  const value = readValue(field.element, field.kind).trim();
+  if (!value) return false;
+  if (field.kind === 'checkbox') return value === 'true';
+  if (field.kind === 'select' && field.element instanceof HTMLSelectElement) {
+    const selected = Array.from(field.element.options).find((option) => option.selected);
+    const label = selected?.text ?? selected?.textContent ?? '';
+    return Boolean(value) && !isPlaceholderOption(label) && !isPlaceholderOption(value);
+  }
+  if (field.kind === 'combobox' || field.kind === 'radio') {
+    return !isPlaceholderOption(value);
+  }
+  // Some forms ship prompt text as the value ("Enter your email"). Treat that
+  // as empty, but keep values that look like real data.
+  return !isPlaceholderOption(value)
+    && !/^(?:enter|type|your|e\.g\.?|example|search|write)\b/i.test(value);
 }
 
 /** Re-read a native select right before filling; dependent options may have loaded. */
@@ -678,6 +740,7 @@ async function watchForNewFields(
   job: JobContext,
   pageText: string,
   results: FillResultField[],
+  onlyEmpty = false,
 ): Promise<void> {
   const seen = new Set(fields.map((field) => field.id));
   const startUrl = location.href;
@@ -713,13 +776,13 @@ async function watchForNewFields(
         continue;
       }
       if (match.status !== 'filled' || match.value === null || match.confidence < 0.8) continue;
-      await fillOne(field, match, resume, results);
+      await fillOne(field, match, resume, results, onlyEmpty);
     }
     if (pending.length) {
       await primeComboBoxOptions(pending);
       const ai = await requestAiAnswers(profile, pending.map((field) => toAiField(field, freshHints.get(field.id))), job, pageText);
       for (const field of pending) {
-        await fillOne(field, aiMatch(field, ai.answers[field.id] ?? '', ai.error), resume, results);
+        await fillOne(field, aiMatch(field, ai.answers[field.id] ?? '', ai.error), resume, results, onlyEmpty);
       }
     }
   }

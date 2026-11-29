@@ -1,6 +1,6 @@
 # Job Application Assistant
 
-A local-first Chrome extension that prepares job applications from your CV and profile, reuses answers you have already reviewed, and fills forms only when you ask. **You always review and submit manually.**
+A local-first Chrome extension that prepares job applications from your CV and profile, reuses answers you have already reviewed, and fills job forms automatically or on demand. **You always review and submit manually.**
 
 There is no backend, account, cloud sync, analytics or subscription. Profile data, CV bytes, extracted text, remembered answers and application history stay in your browser's IndexedDB.
 
@@ -10,7 +10,7 @@ There is no backend, account, cloud sync, analytics or subscription. Profile dat
 
 - **CV upload and parsing** — PDF, DOCX and TXT are parsed locally with PDF.js and local XML/text parsing. The original file, extracted text and structured profile JSON are stored in IndexedDB and can be downloaded separately.
 - **Profile editor** — contact details, links, summary, experience, education, skills, projects and job preferences.
-- **Manual-only autofill** — nothing is filled on page load. Trigger a fill from the toolbar popup or with `Alt + F`.
+- **Automatic + manual autofill** — detected job application forms fill when they load, leaving fields that already contain a value untouched. You can also refill from the toolbar popup or with `Alt + F`, and turn auto-fill off in **Privacy**.
 - **Broad form support** — native inputs, selects, radio groups, checkboxes, React-controlled fields, ARIA/custom comboboxes, embedded iframes, open shadow roots and hidden resume file inputs behind styled dropzones.
 - **Verified writes** — each value is read back after filling. Fields that the page rejects are reported as needing review instead of being counted as filled.
 - **Review report** — filled, uncertain, missing and manual-only fields are grouped and explained. A pre-submit check lists required fields that are still empty or rejected by the browser. **Copy debug JSON** exports exact field-level details.
@@ -21,7 +21,7 @@ There is no backend, account, cloud sync, analytics or subscription. Profile dat
 
 ## Safety rules
 
-The extension never clicks Submit and never claims that an application was submitted. It also never fills:
+The extension never clicks Submit and never claims that an application was submitted. Auto-fill only runs on pages that look like job applications, only fills empty fields, and never overwrites a value the page or you already entered. It also never fills:
 
 - passwords, OTPs, CAPTCHAs or login steps
 - legal consent, terms, background-check or newsletter checkboxes
@@ -59,13 +59,15 @@ For live development, run `npm run dev` and load `extension/.output/chrome-mv3`;
 2. Replace the fictional demo profile with your own details and click **Save profile**.
 3. In **CV & JSON**, upload your resume. The extension extracts the text locally and merges recognized details into the profile. Only one active CV is kept; a new upload replaces the previous one. **Download PDF** and **Download JSON** give you both local copies.
 4. In **Profile**, **Fix profile with AI PDF** rebuilds the profile from the already-stored CV text and autosaves it. This requires AI to be enabled and is an explicit action; only the extracted text is sent, never the PDF bytes.
-5. Open a job application page and click **Fill this form now** or press `Alt + F`.
+5. Open a job application page. Auto-fill runs when a job form is detected; press **Fill this form now** or `Alt + F` to refill at any time.
 6. Review the colored outlines, the toast and the popup report. Fill any gaps yourself and **submit manually**.
 7. Open **History** to review or delete saved applications, their page context and the answers reused on later forms.
 
+Auto-fill is on by default. Turn it off in **Privacy → Automatic filling** if you prefer to fill only from the popup or shortcut.
+
 ### Keyboard shortcut
 
-Press `Alt + F` on a job application page to run **Fill this form now** without opening the popup. Change or disable it at `chrome://extensions/shortcuts` → **Job Application Assistant**. The toolbar badge briefly shows how many fields were filled, or `!` if the page could not be filled.
+Auto-fill runs on its own when a job application form is detected. Press `Alt + F` to refill the current page without opening the popup. Change or disable the shortcut at `chrome://extensions/shortcuts` → **Job Application Assistant**. The toolbar badge briefly shows how many fields were filled, or `!` if the page could not be filled.
 
 ## Optional AI setup
 
@@ -102,8 +104,8 @@ Prompts are budgeted before sending. If a provider rejects a request as too larg
 ## Privacy and permissions
 
 - Permissions requested: `storage`, `activeTab`, `scripting`, `webNavigation` and `<all_urls>` host access.
-- Host access lets the popup or shortcut talk to the current page and its embedded frames **only when you ask**. `webNavigation` is used only to discover those frames on the current tab.
-- The page is never read or filled on load. Every frame's result is merged into one review report.
+- Host access lets the content script detect job application pages and fill them, including embedded frames. Auto-fill only runs on pages that look like job applications, only fills empty fields, and can be turned off. `webNavigation` is used only to discover those frames on the current tab.
+- Auto-fill checks whether the page looks like a job application, then reads and fills it only if **Privacy → Automatic filling** is on. It leaves existing values alone and never submits. Every frame's result is merged into one review report.
 - Profile, CV bytes, extracted text, remembered answers, settings and application history live in this browser profile's IndexedDB. There is no project server or analytics.
 - AI API keys are stored locally in IndexedDB and sent only to the endpoint you configure.
 - Chats are not saved. The assistant falls back to local diagnostics when AI is off or unavailable.
@@ -126,7 +128,7 @@ Manual smoke test against the included generic form:
 python3 -m http.server 8000 --directory docs
 ```
 
-Open <http://localhost:8000/test-form.html>, then press **Fill this form now** or `Alt + F`. Confirm the values, dropdown, radio group, relocation checkbox and resume file input are filled. The terms checkbox must stay unchecked, and nothing should be filled before you trigger the fill.
+Open <http://localhost:8000/test-form.html>. Auto-fill should fill it after a moment; press **Fill this form now** or `Alt + F` to refill. Confirm the values, dropdown, radio group, relocation checkbox and resume file input are filled. The terms checkbox must stay unchecked.
 
 ## Project structure
 
@@ -146,6 +148,7 @@ docs/test-form.html     # local generic form for manual testing
 ## Known limitations
 
 - Every application site is different. Workday, SuccessFactors and iCIMS get specific handling, but dynamic portals can still change their markup and require manual completion.
+- Auto-fill uses page and field heuristics. If a job form is not detected, press **Fill this form now** or `Alt + F`.
 - Image-only/scanned PDFs have no extractable text.
 - Open-ended questions without usable profile context stay for manual review unless optional AI is enabled. AI answers still need review.
 - Verification means the field kept the value in the DOM. A website can still discard it internally, so always review before submitting.

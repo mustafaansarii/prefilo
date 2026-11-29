@@ -70,6 +70,8 @@ export interface FillRequest {
   type: 'JAA_FILL';
   profile: import('./profile').Profile;
   includeResume: boolean;
+  /** Auto-fill mode: leave fields that already contain a real value untouched. */
+  onlyEmpty?: boolean;
 }
 
 export interface AiField {

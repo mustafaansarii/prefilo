@@ -113,6 +113,8 @@ export interface Settings {
   aiParseCv: boolean;
   /** User-written guidance for ordinary fields. It cannot relax the safety rules. */
   aiInstructions: string;
+  /** Fill detected job application forms when they load, without a button press. */
+  autoFill: boolean;
   /** Hard guarantee: the extension never presses a final submit button. */
   manualSubmissionOnly: true;
 }

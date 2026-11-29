@@ -44,13 +44,25 @@ async function askFrame<T>(tabId: number, frame: FrameInfo, request: object): Pr
   }
 }
 
-/** Fill every frame on demand and return one merged report with unique field IDs. */
-export async function runOnActiveTab(profile: Profile, includeResume: boolean): Promise<FillReport> {
-  const [tab] = await browser.tabs.query({ active: true, currentWindow: true });
-  if (!tab?.id || !/^https?:\/\//.test(tab.url ?? '')) {
+export interface RunOptions {
+  /** Auto-fill leaves fields that already contain a real value untouched. */
+  onlyEmpty?: boolean;
+  /** Auto-fill shows its toast only when at least one field was detected. */
+  showToast?: boolean;
+}
+
+/** Fill every frame in a specific tab and return one merged report with unique field IDs. */
+export async function runOnTab(
+  tabId: number,
+  tabUrl: string,
+  profile: Profile,
+  includeResume: boolean,
+  options: RunOptions = {},
+): Promise<FillReport> {
+  if (!/^https?:\/\//.test(tabUrl)) {
     throw new Error('Open a normal http(s) job application page first.');
   }
-  const frames = await targetFrames(tab.id, tab.url ?? '');
+  const frames = await targetFrames(tabId, tabUrl);
   const results: FrameResult[] = [];
 
   for (const frame of frames) {
@@ -58,24 +70,34 @@ export async function runOnActiveTab(profile: Profile, includeResume: boolean): 
       type: 'JAA_FILL',
       profile,
       includeResume,
+      onlyEmpty: options.onlyEmpty,
       frameId: frame.frameId,
       frameUrl: frame.url,
-      tabId: tab.id,
+      tabId,
     };
-    results.push(await askFrame(tab.id, frame, request));
+    results.push(await askFrame(tabId, frame, request));
   }
 
-  const merged = mergeFrameReports(results, tab.url ?? '');
-  merged.tabId = tab.id;
+  const merged = mergeFrameReports(results, tabUrl);
+  merged.tabId = tabId;
   if (results.some((result) => result.error) && !merged.fields.length) {
     throw new Error('The page did not respond. Refresh it and try again.');
   }
-  await showFillToastOnTab(tab.id, merged);
+  if (options.showToast !== false) await showFillToastOnTab(tabId, merged);
   return merged;
 }
 
-/** One aggregated toast in the top frame, whichever button started the fill. */
-async function showFillToastOnTab(tabId: number, report: FillReport): Promise<void> {
+/** Fill every frame in the active tab; used by the popup and the shortcut. */
+export async function runOnActiveTab(profile: Profile, includeResume: boolean): Promise<FillReport> {
+  const [tab] = await browser.tabs.query({ active: true, currentWindow: true });
+  if (!tab?.id || !/^https?:\/\//.test(tab.url ?? '')) {
+    throw new Error('Open a normal http(s) job application page first.');
+  }
+  return runOnTab(tab.id, tab.url ?? '', profile, includeResume);
+}
+
+/** One aggregated toast in the top frame, whichever path started the fill. */
+export async function showFillToastOnTab(tabId: number, report: FillReport): Promise<void> {
   const summary: FillToastSummary = {
     filled: report.counts.filled,
     missing: report.counts.missing,
