@@ -112,7 +112,7 @@ describe('extractProfileWithAi', () => {
 
     const body = JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body));
     expect(body.model).toBe(GROQ_MODEL);
-    expect(body.max_completion_tokens).toBe(4096);
+    expect(body.max_completion_tokens).toBe(2048);
     expect(body.max_tokens).toBeUndefined();
     expect(body.response_format.json_schema.name).toBe('cv_profile');
     expect(body.response_format.json_schema.strict).toBe(true);
@@ -150,6 +150,57 @@ describe('extractProfileWithAi', () => {
     expect(result.usedAi).toBe(false);
     expect(result.error).toMatch(/401/);
     expect(result.error).toMatch(/Invalid API Key/);
+  });
+
+  it('retries with best-effort JSON after a strict schema 400', async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce({
+        ok: false,
+        status: 400,
+        text: async () => '{"error":{"message":"Generated JSON does not match the expected schema"}}',
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ choices: [{ message: { content: JSON.stringify(aiJson) } }] }),
+      });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const result = await extractProfileWithAi(cvText, emptyProfile(), settings);
+
+    expect(result.usedAi).toBe(true);
+    expect(result.profile.contact.fullName).toBe('Jane Doe');
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    const firstBody = JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body));
+    const secondBody = JSON.parse(String(fetchMock.mock.calls[1]?.[1]?.body));
+    expect(firstBody.response_format.json_schema.strict).toBe(true);
+    expect(secondBody.response_format.json_schema.strict).toBe(false);
+  });
+
+  it('accepts a profile wrapped in an array by a relaxed response', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ choices: [{ message: { content: `[${JSON.stringify(aiJson)}]` } }] }),
+    }));
+
+    const result = await extractProfileWithAi(cvText, emptyProfile(), settings);
+
+    expect(result.usedAi).toBe(true);
+    expect(result.profile.contact.fullName).toBe('Jane Doe');
+  });
+
+  it('stops retrying on a rate limit and reports it', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: false,
+      status: 429,
+      text: async () => '{"error":{"message":"Rate limit reached"}}',
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const result = await extractProfileWithAi(cvText, emptyProfile(), settings);
+
+    expect(result.usedAi).toBe(false);
+    expect(result.error).toMatch(/429/);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });
 
