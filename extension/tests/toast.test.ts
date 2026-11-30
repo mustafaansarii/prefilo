@@ -35,7 +35,7 @@ describe('fill toast', () => {
 
   it('shows counts as chips and leaves out zeros', () => {
     expect(fillToastChips({ filled: 5, missing: 1, uncertain: 2, skipped: 3, total: 11 })).toEqual([
-      { tone: 'ok', label: '5 filled' }, { tone: 'warn', label: '3 to review' }, { tone: 'muted', label: '3 left for you' },
+      { tone: 'ok', label: '5 filled' }, { tone: 'warn', label: '3 to review' }, { tone: 'muted', label: '3 manual' },
     ]);
     expect(fillToastChips({ filled: 4, missing: 0, uncertain: 0, skipped: 0, total: 4 })).toEqual([{ tone: 'ok', label: '4 filled' }]);
     expect(fillToastChips({ filled: 0, missing: 0, uncertain: 0, skipped: 0, total: 0 })).toEqual([]);

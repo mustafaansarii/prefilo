@@ -1,5 +1,6 @@
 /**
- * In-page toast shown while and after a fill. It lives in a shadow root so the
+ * In-page toast shown briefly when a fill starts and again when it finishes.
+ * It lives in a shadow root so the
  * host page's CSS cannot hide or restyle it, and it never blocks the form
  * underneath. It is plain DOM on purpose: this code is injected into every
  * page and frame, so it must stay small and free of UI libraries.
@@ -13,20 +14,13 @@ export interface FillToastSummary {
   total: number;
 }
 
-export interface FillToastOptions {
-  /** The fill is still running: show a spinner and do not auto-hide. */
-  pending?: boolean;
-  /** What is still happening, shown while pending. */
-  note?: string;
-}
-
 export type ChipTone = 'ok' | 'warn' | 'muted';
 
 const HOST_ID = 'jaa-fill-toast';
-const AUTO_HIDE_MS = 8000;
-const AUTO_HIDE_REVIEW_MS = 14000;
-/** A pending toast whose final result never arrives must not stay forever. */
-const PENDING_LIMIT_MS = 45000;
+/** The "started" notice is a quick acknowledgement; it must not sit over the form while it fills. */
+const STARTED_MS = 1200;
+/** The result stays just long enough to read. Hovering pauses it. */
+const DONE_MS = 3000;
 const EXIT_MS = 160;
 const REVIEW_SELECTOR = '[data-jaa-review="missing"], [data-jaa-review="uncertain"]';
 
@@ -66,7 +60,7 @@ export function fillToastChips(summary: FillToastSummary): Array<{ tone: ChipTon
   const chips: Array<{ tone: ChipTone; label: string }> = [];
   if (summary.filled) chips.push({ tone: 'ok', label: `${summary.filled} filled` });
   if (review) chips.push({ tone: 'warn', label: `${review} to review` });
-  if (summary.skipped) chips.push({ tone: 'muted', label: `${summary.skipped} left for you` });
+  if (summary.skipped) chips.push({ tone: 'muted', label: `${summary.skipped} manual` });
   return chips;
 }
 
@@ -81,7 +75,7 @@ const CSS = `
     display: grid;
     grid-template-columns: 36px 1fr auto;
     column-gap: 12px;
-    width: 348px;
+    width: 364px;
     max-width: calc(100vw - 32px);
     box-sizing: border-box;
     padding: 14px 12px 16px 14px;
@@ -184,40 +178,45 @@ const CSS = `
   }
   .card.warn .bar i { background: var(--warn); }
   .card.info .bar i { background: var(--brand); }
-  .card.pending .bar i { width: 40%; background: var(--brand); animation: jaa-slide 1100ms ease-in-out infinite; }
+  .card.pending .bar i { background: var(--brand); }
   .card.paused .bar i { animation-play-state: paused; }
   [hidden] { display: none !important; }
   @keyframes jaa-in { from { opacity: 0; transform: translateY(14px) scale(.97); } to { opacity: 1; transform: none; } }
   @keyframes jaa-out { to { opacity: 0; transform: translateY(8px) scale(.98); } }
   @keyframes jaa-shrink { from { transform: scaleX(1); } to { transform: scaleX(0); } }
-  @keyframes jaa-slide { 0% { transform: translateX(-100%); } 100% { transform: translateX(250%); } }
   @keyframes jaa-spin { to { transform: rotate(360deg); } }
   @media (prefers-reduced-motion: reduce) {
     .card, .card.leaving { animation: none; }
     .spinner { animation-duration: 1600ms; }
-    .card.pending .bar i { animation: none; width: 100%; opacity: .5; }
   }
 `;
 
 interface ToastView {
   host: HTMLElement;
-  update: (summary: FillToastSummary, options: FillToastOptions) => void;
+  /** `null` shows the "started" notice; a summary shows the result. */
+  update: (summary: FillToastSummary | null) => void;
 }
 
 let view: ToastView | null = null;
 
-/**
- * Show the toast, or update the one already on screen. A fill first shows a
- * pending toast from the page itself and later the final counts for every
- * frame; updating in place avoids a second pop-in.
- */
-export function showFillToast(summary: FillToastSummary, options: FillToastOptions = {}): void {
+function show(summary: FillToastSummary | null): void {
   if (typeof document === 'undefined' || !document.documentElement) return;
+  // On a fast page the result can arrive while the "started" notice is still up; reuse it.
   if (!view?.host.isConnected) {
     document.getElementById(HOST_ID)?.remove();
     view = createToast();
   }
-  view.update(summary, options);
+  view.update(summary);
+}
+
+/** A short "filling started" notice that closes by itself after about a second. */
+export function showFillStarted(): void {
+  show(null);
+}
+
+/** The result of a fill, shown for a few seconds. */
+export function showFillToast(summary: FillToastSummary): void {
+  show(summary);
 }
 
 function createToast(): ToastView {
@@ -270,8 +269,7 @@ function createToast(): ToastView {
   document.documentElement.append(host);
 
   let timer = 0;
-  let life = AUTO_HIDE_MS;
-  let pending = false;
+  let life = DONE_MS;
   let reviewIndex = -1;
 
   const dismiss = () => {
@@ -293,12 +291,10 @@ function createToast(): ToastView {
 
   close.addEventListener('click', dismiss);
   card.addEventListener('pointerenter', () => {
-    if (pending) return;
     window.clearTimeout(timer);
     card.classList.add('paused');
   });
   card.addEventListener('pointerleave', () => {
-    if (pending) return;
     card.classList.remove('paused');
     restartBar();
     arm(life);
@@ -315,39 +311,41 @@ function createToast(): ToastView {
     arm(life);
   });
 
-  const update = (summary: FillToastSummary, options: FillToastOptions) => {
-    const wasPending = pending && card.classList.contains('pending');
-    pending = Boolean(options.pending);
-    const tone = pending ? 'pending' : summary.total === 0 ? 'info' : summary.filled > 0 ? 'ok' : 'warn';
-    card.className = `card ${tone}`;
+  const update = (summary: FillToastSummary | null) => {
+    reviewIndex = -1;
+    if (!summary) {
+      card.className = 'card pending';
+      icon.replaceChildren(element('div', 'spinner'));
+      title.textContent = 'Filling this form…';
+      chips.hidden = true;
+      note.hidden = true;
+      actions.hidden = true;
+      life = STARTED_MS;
+    } else {
+      const tone = summary.total === 0 ? 'info' : summary.filled > 0 ? 'ok' : 'warn';
+      card.className = `card ${tone}`;
+      icon.replaceChildren(toneIcon(tone));
+      const text = fillToastText(summary);
+      title.textContent = text.title;
 
-    icon.replaceChildren(pending ? element('div', 'spinner') : toneIcon(tone === 'ok' ? 'ok' : tone === 'warn' ? 'warn' : 'info'));
-    const text = fillToastText(summary);
-    title.textContent = text.title;
+      const chipList = fillToastChips(summary);
+      chips.replaceChildren(...chipList.map((chip) => {
+        const node = element('span', `chip ${chip.tone}`);
+        node.textContent = chip.label;
+        return node;
+      }));
+      chips.hidden = chipList.length === 0;
+      note.hidden = false;
+      note.textContent = chipList.length ? 'Nothing was submitted. Please review.' : text.detail;
 
-    const chipList = fillToastChips(summary);
-    chips.replaceChildren(...chipList.map((chip) => {
-      const node = element('span', `chip ${chip.tone}`);
-      node.textContent = chip.label;
-      return node;
-    }));
-    chips.hidden = chipList.length === 0;
-
-    note.textContent = pending
-      ? options.note ?? 'Still checking the page…'
-      : chipList.length ? 'Nothing was submitted. Review, then submit yourself.' : text.detail;
-
-    // Scanning the page for flagged fields is only worth it once the counts are final.
-    const reviewable = pending ? 0 : reviewTargets().length;
-    review.textContent = reviewable > 1 ? 'Review next field' : 'Review field';
-    actions.hidden = reviewable === 0;
-
-    life = summary.missing + summary.uncertain > 0 ? AUTO_HIDE_REVIEW_MS : AUTO_HIDE_MS;
+      const reviewable = reviewTargets().length;
+      review.textContent = reviewable > 1 ? 'Review next field' : 'Review field';
+      actions.hidden = reviewable === 0;
+      life = DONE_MS;
+    }
     card.style.setProperty('--life', `${life}ms`);
-    card.classList.remove('paused');
-    // Progress updates arrive per field; restarting the bar each time would make it stutter.
-    if (!(pending && wasPending)) restartBar();
-    arm(pending ? PENDING_LIMIT_MS : life);
+    restartBar();
+    arm(life);
   };
 
   return { host, update };
