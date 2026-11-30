@@ -1,22 +1,20 @@
 # Install Job Application Assistant
 
-| Browser | How |
-|---|---|
-| **Microsoft Edge** | Install from Microsoft Edge Add-ons (link appears in the README once the listing is approved). |
-| **Firefox** | Install from Firefox Add-ons (link appears in the README once approved). |
-| **Chrome** | Chrome Web Store listing if published, otherwise the manual install below. |
-| **Opera** | Opera Add-ons listing, or the manual install below. |
-| **Brave, Vivaldi, Arc and other Chromium browsers** | Manual install below (or install the Chrome Web Store version). |
+The extension is built for Google Chrome and is distributed for free through GitHub Releases. It is not on the
+Chrome Web Store, so it is installed by hand in a few clicks. The same steps work in other Chromium browsers
+(Brave, Vivaldi, Arc).
 
-## Manual install (any Chromium browser)
+## Install in Chrome
 1. Open the [latest release](https://github.com/mustafaansarii/job_application_assistant/releases/latest) and download `job-application-assistant-extension-<version>-chrome.zip`.
-2. Unzip it to a folder you will keep (the browser loads the extension from that folder).
-3. Open `chrome://extensions` (Edge: `edge://extensions`, Opera: `opera://extensions`, Brave: `brave://extensions`).
+2. Unzip it to a folder you will keep (Chrome loads the extension from that folder).
+3. Open `chrome://extensions`.
 4. Turn on **Developer mode**.
 5. Click **Load unpacked** and choose the unzipped folder.
 6. Pin the extension and open its **Dashboard** to set up your profile.
 
-Manual installs do not auto-update. To update, download the new release, replace the folder contents and click the reload icon on the extension card.
+## Update
+Manual installs do not auto-update. Download the new release, replace the folder contents and click the reload
+icon on the extension card in `chrome://extensions`. Your profile, CV and history are kept.
 
 ## Build from source
 ```bash
@@ -24,5 +22,6 @@ git clone https://github.com/mustafaansarii/job_application_assistant.git
 cd job_application_assistant/extension
 npm install          # also runs "wxt prepare"
 npm run verify       # typecheck + tests + build
-npm run zip:all      # store zips for chrome, edge, firefox, opera + sources zip
+npm run zip          # the same Chrome zip the release attaches
 ```
+Load `extension/.output/chrome-mv3` with **Load unpacked**.

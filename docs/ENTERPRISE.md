@@ -27,7 +27,7 @@ Users see a "Managed by your organization" notice in Dashboard → AI settings.
 }
 ```
 
-Replace `<EXTENSION_ID>` with the store ID (Chrome Web Store or Edge Add-ons ID).
+Replace `<EXTENSION_ID>` with the ID shown on the extension card in `chrome://extensions`.
 
 **Chrome on Linux:** `/etc/opt/chrome/policies/managed/jaa.json`
 ```json
@@ -38,8 +38,6 @@ Replace `<EXTENSION_ID>` with the store ID (Chrome Web Store or Edge Add-ons ID)
 **Edge on Windows (registry):** `HKLM\Software\Policies\Microsoft\Edge\3rdparty\extensions\<EXTENSION_ID>\policy`
 Create one value per key (REG_DWORD 1 for booleans; lists as REG_SZ JSON). Google Admin console and Intune can push the same JSON.
 
-**Force-install:** use the `ExtensionInstallForcelist` policy with the store ID.
+**Force-install:** `ExtensionInstallForcelist` needs a Chrome Web Store listing or a self-hosted update URL; the GitHub zip is installed by hand.
 
 Check what the browser received at `chrome://policy` or `edge://policy`.
-
-Firefox does not use this schema. Use Firefox's `policies.json` to force-install or block the add-on; per-extension managed storage on Firefox needs a native manifest and isn't supported here yet.

@@ -24,11 +24,4 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
-      - name: Build every browser target
-        run: |
-          npx wxt build -b chrome
-          npx wxt build -b edge
-          npx wxt build -b opera
-          npx wxt build -b firefox --mv3
-      - name: Mozilla add-on linter (errors fail the build)
-        run: npx --yes web-ext@8 lint --source-dir .output/firefox-mv3
+      - run: npm run build

@@ -3,7 +3,7 @@
 _Last updated: 2026-11-30_
 
 Job Application Assistant ("the extension") is a local-first browser extension. This policy describes exactly what
-it does with your data. It applies to every edition (Chrome, Edge, Firefox, Opera and GitHub builds).
+it does with your data. It applies to the Chrome extension published on GitHub Releases.
 
 ## What is stored, and where
 Everything is stored **only in your browser** (IndexedDB in your browser profile):
@@ -23,7 +23,6 @@ sends requests **directly from your browser to the endpoint you configured**. A 
 - your custom AI instructions
 
 That provider's own privacy policy and terms apply to those requests. With AI off (the default), nothing is transmitted.
-On Firefox, the browser asks for your data-sharing consent before AI can be enabled.
 
 ## What the extension never does
 - never clicks Submit or submits an application for you

@@ -1,6 +1,6 @@
 # Job Application Assistant
 
-A local-first browser extension for Chrome, Edge, Firefox and Opera that prepares job applications from your CV and profile, reuses answers you have already reviewed, and fills job forms automatically or on demand. **You always review and submit manually.**
+A local-first Chrome extension that prepares job applications from your CV and profile, reuses answers you have already reviewed, and fills job forms automatically or on demand. **You always review and submit manually.**
 
 There is no backend, account, cloud sync, analytics or subscription. Profile data, CV bytes, extracted text, remembered answers and application history stay in your browser's IndexedDB.
 
@@ -40,24 +40,23 @@ AI is opt-in and user-configured. When enabled, it may decide ordinary applicati
 
 ## Install
 
-| Browser | Get it |
-|---|---|
-| Microsoft Edge | Edge Add-ons _(link added once the listing is approved)_ |
-| Firefox | Firefox Add-ons _(link added once approved)_ |
-| Opera | Opera Add-ons _(link added once approved)_ |
-| Chrome, Brave, Vivaldi, Arc | [Latest GitHub release](https://github.com/mustafaansarii/job_application_assistant/releases/latest) → manual install ([guide](docs/INSTALL.md)) |
+The extension is free and is distributed through GitHub Releases, not the Chrome Web Store.
 
-Maintainers: see [docs/PUBLISHING.md](docs/PUBLISHING.md) for store submission and the automated release pipeline.
+1. Download the `*-chrome.zip` from the [latest GitHub release](https://github.com/mustafaansarii/job_application_assistant/releases/latest) and unzip it to a folder you will keep.
+2. Open `chrome://extensions` and enable **Developer mode**.
+3. Click **Load unpacked** and select the unzipped folder.
+
+Full steps and updating: [docs/INSTALL.md](docs/INSTALL.md). Maintainers: see [docs/PUBLISHING.md](docs/PUBLISHING.md) for the release pipeline.
 
 ## Install from source (local development)
 
-Requirements: Node.js 22+, npm and a Chromium browser or Firefox.
+Requirements: Node.js 22+, npm and Google Chrome.
 
 ```bash
 git clone https://github.com/mustafaansarii/job_application_assistant.git
 cd job_application_assistant/extension
 npm install        # also runs "wxt prepare"
-npm run build      # Chrome; also build:edge, build:opera, build:firefox
+npm run build
 ```
 
 Then in Chrome:
@@ -136,11 +135,10 @@ npm test          # unit tests
 npm run typecheck # strict TypeScript check
 npm run build     # production MV3 build
 npm run verify    # all three
-npm run zip:all   # chrome/edge/firefox/opera zips + sources zip
-npm run lint:firefox  # Mozilla add-on linter
+npm run zip       # Chrome zip for a release
 ```
 
-CI (`.github/workflows/ci.yml`) runs these on every push. Pushing a `v*` tag runs `release.yml`, which attaches all store zips to a GitHub Release and submits to each store whose secrets are configured.
+CI (`.github/workflows/ci.yml`) runs these on every push. Pushing a `v*` tag runs `release.yml`, which attaches the Chrome zip to a GitHub Release.
 
 Manual smoke test against the included generic form:
 
