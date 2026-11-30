@@ -1,6 +1,6 @@
 import { isQuestionLike, isSensitiveQuestion, normalizeQuestion, questionSimilarity } from './answer-history';
 import { sourceFromReason } from './application-history';
-import { chooseOption, coerceValue, isPlaceholderOption, matchField, pickAiOption, type FieldMatch } from './field-matcher';
+import { chooseOption, coerceValue, experienceSlots, isPlaceholderOption, matchField, pickAiOption, type FieldMatch } from './field-matcher';
 import { isNeverAi, isNeverFill } from './sensitive';
 import { applyCheckboxGroup, formatGroupValue, GROUP_SEPARATOR, parseGroupValue } from './checkbox-group';
 import { readJobContext } from './job-context';
@@ -49,6 +49,8 @@ export async function autofillPage(
   ]);
   const pending: DetectedField[] = [];
   const hints = new Map<string, string>();
+  // Numbered from the whole page, so a field skipped as already filled still counts.
+  const slots = experienceSlots(allFields);
 
   // Acknowledge the fill once, when the top page gets its first value. The
   // background worker shows the result for all frames when everything is done.
@@ -61,7 +63,7 @@ export async function autofillPage(
   };
 
   for (const field of fields) {
-    const match = keepManualIfReserved(field, chooseMatch(field, matchField(field, profile, includeResume), answers));
+    const match = keepManualIfReserved(field, chooseMatch(field, matchField(field, profile, includeResume, slots.get(field.id)), answers));
     if (shouldAskAi(match, field, useAi)) {
       pending.push(field);
       hints.set(field.id, match.reason);
@@ -874,7 +876,7 @@ async function watchForNewFields(
     const pending: DetectedField[] = [];
     const freshHints = new Map<string, string>();
     for (const field of fresh) {
-      const match = keepManualIfReserved(field, chooseMatch(field, matchField(field, profile, includeResume), answers));
+      const match = keepManualIfReserved(field, chooseMatch(field, matchField(field, profile, includeResume, experienceSlots(detectFields()).get(field.id)), answers));
       if (shouldAskAi(match, field, useAi)) {
         pending.push(field);
         freshHints.set(field.id, match.reason);

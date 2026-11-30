@@ -63,8 +63,61 @@ function triStateMatch(value: string | undefined, label: string): FieldMatch {
   };
 }
 
+export type ExperienceKey = 'title' | 'company' | 'description';
+
+/**
+ * Which per-job question a field asks, if any. The visible label decides a bare
+ * "Company"; the field's name and placeholder can add words that hide it.
+ */
+export function experienceCategoryOf(field: DetectedField, primary: string): ExperienceKey | null {
+  const label = humanize(field.label).toLowerCase().trim();
+  return experienceCategory(label) ?? experienceCategory(primary);
+}
+
+export function experienceCategory(primary: string): ExperienceKey | null {
+  if (/\bjob title\b|\bcurrent title\b|\bdesignation\b|\bposition title\b/.test(primary)) return 'title';
+  if (/\bcurrent company\b|\bcurrent employer\b|\bcompany name\b/.test(primary)) return 'company';
+  // A bare "Company" label is the employer in a work-experience block.
+  if (/^(?:company|employer)$/.test(primary.trim())) return 'company';
+  if (/\brole description\b|\bresponsibilities\b|\bduties\b/.test(primary)) return 'description';
+  return null;
+}
+
+export interface ExperienceSlot {
+  /** Position of this block among the repeated blocks on the page, from 0. */
+  index: number;
+  /** How many blocks of this question the page has. */
+  total: number;
+}
+
+/**
+ * Work-experience forms repeat the same questions once per job. Number each
+ * repeated question in page order so block 1 gets the first profile entry,
+ * block 2 the second, and so on. A question asked only once gets no slot.
+ */
+export function experienceSlots(fields: DetectedField[]): Map<string, ExperienceSlot> {
+  const primaryOf = (field: DetectedField) => humanize([field.label, field.name, field.placeholder].filter(Boolean).join(' ')).toLowerCase();
+  const totals: Record<ExperienceKey, number> = { title: 0, company: 0, description: 0 };
+  const categories = new Map<string, ExperienceKey>();
+  for (const field of fields) {
+    const category = experienceCategoryOf(field, primaryOf(field));
+    if (!category) continue;
+    categories.set(field.id, category);
+    totals[category] += 1;
+  }
+  const seen: Record<ExperienceKey, number> = { title: 0, company: 0, description: 0 };
+  const slots = new Map<string, ExperienceSlot>();
+  for (const field of fields) {
+    const category = categories.get(field.id);
+    if (!category) continue;
+    slots.set(field.id, { index: seen[category], total: totals[category] });
+    seen[category] += 1;
+  }
+  return slots;
+}
+
 /** Map a detected field to local profile data. No network calls, no invented answers. */
-export function matchField(field: DetectedField, profile: Profile, includeResume: boolean): FieldMatch {
+export function matchField(field: DetectedField, profile: Profile, includeResume: boolean, slot?: ExperienceSlot): FieldMatch {
   // Context can mention neighbouring fields ("Country · Phone"); only the
   // field's own label/name/placeholder should decide text-field meaning.
   const primary = humanize([field.label, field.name, field.placeholder].filter(Boolean).join(' ')).toLowerCase();
@@ -92,6 +145,18 @@ export function matchField(field: DetectedField, profile: Profile, includeResume
 
   if (isNeverFill(primary)) {
     return { value: null, confidence: 1, status: 'skipped', reason: 'Sensitive or consent field — decide this manually.' };
+  }
+
+  // A repeated work-experience block gets the profile entry at the same position.
+  const category = experienceCategoryOf(field, primary);
+  if (category && slot && slot.total > 1 && !isChoiceKind(field.kind) && field.kind !== 'checkboxgroup') {
+    const role = profile.experience[slot.index];
+    const value = !role ? '' : category === 'title' ? role.title : category === 'company' ? role.company : role.description;
+    const number = slot.index + 1;
+    if (!value) {
+      return { value: null, confidence: 0, status: 'missing', reason: `Work experience ${number} has no ${category === 'description' ? 'description' : category === 'title' ? 'job title' : 'company'} in your profile.` };
+    }
+    return { value, confidence: 1, status: 'filled', reason: `Matched work experience ${number} in your profile.` };
   }
 
   if (field.kind === 'checkboxgroup') return matchCheckboxGroup(primary, field, profile);

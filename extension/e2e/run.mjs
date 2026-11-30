@@ -255,6 +255,13 @@ async function main() {
     await wait(6000);
     check('leaves an ordinary contact form empty', await contact.evaluate(`${VALUE('#name')} + ${VALUE('#email')} + ${VALUE('#phone')}`) === '');
 
+    console.log('Repeated work experience');
+    const history = await browser.open(`${site}/fixtures/work-history.html`);
+    const [t1, t2, t3, c1, c2, c3] = await Promise.all(['#t1', '#t2', '#t3', '#c1', '#c2', '#c3'].map((id) => history.until(VALUE(id), 40_000)));
+    check('fills each repeated job block from its own profile entry',
+      [t1, c1, t2, c2, t3, c3].join('|') === 'Senior Software Engineer|Acme Corp|Software Engineer|Beta Labs|Software Engineering Intern|Gamma Systems',
+      `Got ${[t1, c1, t2, c2, t3, c3].join(' | ')}`);
+
     console.log('Application tracker');
     const tracker = await browser.open(`${dashboardUrl}#history`);
     const saved = await tracker.until(`document.body.innerText.includes('localhost') && document.querySelectorAll('select').length`);
