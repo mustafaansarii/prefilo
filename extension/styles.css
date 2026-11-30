@@ -1,0 +1,93 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --color-brand-50: #eef4ff;
+  --color-brand-100: #dbe7ff;
+  --color-brand-200: #bfd3ff;
+  --color-brand-300: #91b4ff;
+  --color-brand-400: #5b8bff;
+  --color-brand-500: #3563ef;
+  --color-brand-600: #2546d6;
+  --color-brand-700: #1e37aa;
+  --color-brand-800: #1d3187;
+  --color-brand-900: #1c2d6c;
+  --color-ink-50: #f5f8fa;
+  --color-ink-400: #64748b;
+  --color-ink-500: #475569;
+  --color-ink-700: #243746;
+  --color-ink-900: #0b1b24;
+}
+
+html,
+body {
+  margin: 0;
+  font-family: var(--font-sans);
+  color: var(--color-ink-900);
+  background: linear-gradient(180deg, #f7f9fc 0%, #eef3fa 100%);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+* { box-sizing: border-box; }
+
+input, textarea, select, button { font-family: inherit; }
+
+::selection { background: var(--color-brand-200); color: var(--color-ink-900); }
+
+/* Polished surfaces inspired by modern job tools, tuned for a small popup. */
+.surface {
+  border: 1px solid rgb(11 27 36 / 0.07);
+  background: #fff;
+  box-shadow: 0 1px 2px rgb(11 27 36 / 0.03), 0 12px 30px -20px rgb(11 27 36 / 0.28);
+}
+
+.surface-hover { transition: transform .2s ease, box-shadow .2s ease, border-color .2s ease; }
+.surface-hover:hover {
+  transform: translateY(-2px);
+  border-color: rgb(37 70 214 / 0.22);
+  box-shadow: 0 2px 4px rgb(11 27 36 / 0.04), 0 18px 38px -22px rgb(37 70 214 / 0.45);
+}
+
+.hero-surface {
+  color: #fff;
+  background:
+    radial-gradient(120% 140% at 88% -20%, rgb(91 139 255 / .55) 0%, transparent 55%),
+    radial-gradient(90% 120% at 6% 120%, rgb(28 45 108 / .95) 0%, transparent 60%),
+    linear-gradient(135deg, #12273b 0%, #0b1b24 55%, #142f4c 100%);
+}
+
+.hero-rings {
+  background-image: radial-gradient(circle at 50% 50%, transparent 42%, rgb(255 255 255 / .09) 43%, rgb(255 255 255 / .09) 44%, transparent 45%);
+  background-size: 34px 34px;
+  mask-image: radial-gradient(circle at 85% 10%, #000 0%, transparent 70%);
+}
+
+.cta-glow {
+  box-shadow: 0 8px 24px -10px rgb(37 70 214 / .85), inset 0 1px 0 rgb(255 255 255 / .25);
+}
+.cta-glow:hover { box-shadow: 0 12px 28px -8px rgb(37 70 214 / .95), inset 0 1px 0 rgb(255 255 255 / .3); }
+
+.track { background: rgb(11 27 36 / .08); overflow: hidden; border-radius: 9999px; }
+.track-fill { background: linear-gradient(90deg, var(--color-brand-500), var(--color-brand-300)); transition: width .5s cubic-bezier(.22,1,.36,1); }
+
+.scroll-thin { scrollbar-width: thin; scrollbar-color: #cbd5e1 transparent; }
+.scroll-thin::-webkit-scrollbar { width: 6px; height: 6px; }
+.scroll-thin::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+.scroll-thin::-webkit-scrollbar-track { background: transparent; }
+
+@keyframes fade-up {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.fade-up { animation: fade-up .35s cubic-bezier(.22,1,.36,1) both; }
+
+@keyframes pulse-dot {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: .45; transform: scale(.82); }
+}
+.live-dot { animation: pulse-dot 2s ease-in-out infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+}

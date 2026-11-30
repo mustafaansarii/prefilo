@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Apply: Senior Engineer — Multi-step application (test)</title>
+<style>
+  body{font-family:system-ui,sans-serif;max-width:640px;margin:2rem auto;padding:0 1rem;color:#0f172a}
+  label{display:block;margin:.6rem 0}
+  input[type=text],input[type=email],input[type=tel],textarea,select{width:100%;padding:.4rem;box-sizing:border-box}
+  fieldset{margin:1rem 0;border:1px solid #cbd5e1;border-radius:6px}
+  .steps{color:#64748b;font-size:.85rem}
+  button{margin-top:1rem;padding:.5rem 1rem}
+</style>
+</head>
+<body>
+<h1>Senior Software Engineer — Job application</h1>
+<p class="steps" id="steps">Step 1 of 3</p>
+<p>Apply for this job. This page renders each step client-side and changes the URL with
+<code>history.pushState</code>, like Workday or Greenhouse wizards. The extension should fill every step automatically
+and never press Submit.</p>
+<form id="app" onsubmit="event.preventDefault(); alert('Submitted manually by you.');"></form>
+<script>
+const steps = [
+  `<h2>Contact</h2>
+   <label>First name <input type="text" name="firstName" required></label>
+   <label>Last name <input type="text" name="lastName" required></label>
+   <label>Email <input type="email" name="email" required></label>
+   <label>Mobile phone <input type="tel" name="phone" id="phone" placeholder="(555) 555-5555" required></label>
+   <label>Resume / CV <input type="file" name="resume" accept=".pdf,.doc,.docx"></label>`,
+  `<h2>Experience</h2>
+   <fieldset>
+     <legend>Which technologies have you used professionally? (select all that apply)</legend>
+     <label><input type="checkbox" name="tech" value="typescript"> TypeScript</label>
+     <label><input type="checkbox" name="tech" value="react"> React</label>
+     <label><input type="checkbox" name="tech" value="python"> Python</label>
+     <label><input type="checkbox" name="tech" value="go"> Go</label>
+     <label><input type="checkbox" name="tech" value="kubernetes"> Kubernetes</label>
+   </fieldset>
+   <label>Years of professional experience
+     <select name="years" required><option value="">Select…</option><option>0-2</option><option>3-5</option><option>6-10</option><option>10+</option></select>
+   </label>
+   <label>Why do you want to work here? <textarea name="why" rows="5" required></textarea></label>
+   <label><input type="checkbox" name="relocate"> I am willing to relocate</label>`,
+  `<h2>Final questions</h2>
+   <fieldset>
+     <legend>How did you hear about us?</legend>
+     <label><input type="checkbox" name="source" value="linkedin"> LinkedIn</label>
+     <label><input type="checkbox" name="source" value="referral"> Employee referral</label>
+     <label><input type="checkbox" name="source" value="site"> Company website</label>
+   </fieldset>
+   <label>Notice period <input type="text" name="notice"></label>
+   <label><input type="checkbox" name="terms" required> I accept the terms and conditions (must stay unchecked)</label>`,
+];
+let current = 0;
+function render() {
+  const form = document.getElementById('app');
+  const last = current === steps.length - 1;
+  form.innerHTML = steps[current] + (last
+    ? '<button type="submit">Submit application</button>'
+    : '<button type="button" id="next">Next</button>');
+  document.getElementById('steps').textContent = 'Step ' + (current + 1) + ' of ' + steps.length;
+  document.getElementById('next')?.addEventListener('click', () => {
+    current += 1;
+    history.pushState({ step: current }, '', '#/apply/step-' + (current + 1));
+    render();
+  });
+  // Masked phone input: reformats on every keystroke like many ATS widgets.
+  const phone = document.getElementById('phone');
+  phone?.addEventListener('input', () => {
+    const d = phone.value.replace(/\D/g, '').slice(-10);
+    if (d.length === 10) phone.value = '(' + d.slice(0, 3) + ') ' + d.slice(3, 6) + '-' + d.slice(6);
+  });
+}
+window.addEventListener('popstate', (event) => { current = event.state?.step ?? 0; render(); });
+render();
+</script>
+</body>
+</html>

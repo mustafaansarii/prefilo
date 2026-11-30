@@ -1,0 +1,113 @@
+name: Release
+
+# Push a tag like v1.0.0 to build all store packages, attach them to a GitHub
+# Release, and (optionally) submit to each store whose secrets are configured.
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Check store credentials only, do not upload'
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: extension
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: extension/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - name: Check tag matches package.json version
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          PKG="v$(node -p "require('./package.json').version")"
+          if [ "$PKG" != "${GITHUB_REF_NAME}" ]; then
+            echo "Tag ${GITHUB_REF_NAME} does not match package.json ${PKG}"; exit 1
+          fi
+      - run: npm run zip:all
+      - uses: actions/upload-artifact@v4
+        with:
+          name: store-packages
+          path: extension/.output/*.zip
+      - name: GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: extension/.output/*.zip
+          generate_release_notes: true
+          body: |
+            ## Install
+            - **Edge:** Microsoft Edge Add-ons (link in README)
+            - **Firefox:** Firefox Add-ons (link in README)
+            - **Chrome / Brave / Opera (manual):** download `*-chrome.zip`, unzip, open `chrome://extensions`,
+              enable Developer mode, click **Load unpacked**, pick the unzipped folder.
+            See [docs/INSTALL.md](https://github.com/${{ github.repository }}/blob/main/docs/INSTALL.md).
+
+  submit:
+    needs: package
+    runs-on: ubuntu-latest
+    env:
+      DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run || false }}
+      HAS_CHROME: ${{ secrets.CHROME_EXTENSION_ID != '' }}
+      HAS_EDGE: ${{ secrets.EDGE_PRODUCT_ID != '' }}
+      HAS_FIREFOX: ${{ secrets.FIREFOX_JWT_ISSUER != '' }}
+    defaults:
+      run:
+        working-directory: extension
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: extension/package-lock.json
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with:
+          name: store-packages
+          path: extension/.output
+      # The first upload to every store must be done by hand (it creates the
+      # listing and its ID). These steps then automate every later update.
+      - name: Microsoft Edge Add-ons (free)
+        if: env.HAS_EDGE == 'true'
+        run: >
+          npx wxt submit $( [ "$DRY_RUN" = "true" ] && echo --dry-run )
+          --edge-zip .output/*-edge.zip
+          --edge-product-id "${{ secrets.EDGE_PRODUCT_ID }}"
+          --edge-client-id "${{ secrets.EDGE_CLIENT_ID }}"
+          --edge-api-key "${{ secrets.EDGE_API_KEY }}"
+      - name: Firefox Add-ons (free)
+        if: env.HAS_FIREFOX == 'true'
+        run: >
+          npx wxt submit $( [ "$DRY_RUN" = "true" ] && echo --dry-run )
+          --firefox-zip .output/*-firefox.zip
+          --firefox-sources-zip .output/*-sources.zip
+          --firefox-extension-id "job-application-assistant@mustafaansari12.github.io"
+          --firefox-jwt-issuer "${{ secrets.FIREFOX_JWT_ISSUER }}"
+          --firefox-jwt-secret "${{ secrets.FIREFOX_JWT_SECRET }}"
+      - name: Chrome Web Store (one-time US$5 account)
+        if: env.HAS_CHROME == 'true'
+        run: >
+          npx wxt submit $( [ "$DRY_RUN" = "true" ] && echo --dry-run )
+          --chrome-api-version v2
+          --chrome-zip .output/*-chrome.zip
+          --chrome-extension-id "${{ secrets.CHROME_EXTENSION_ID }}"
+          --chrome-publisher-id "${{ secrets.CHROME_PUBLISHER_ID }}"
+          --chrome-service-account-client-email "${{ secrets.CHROME_SA_CLIENT_EMAIL }}"
+          --chrome-service-account-private-key "${{ secrets.CHROME_SA_PRIVATE_KEY }}"
+      # Opera's API needs a short-lived browser session cookie, so automating it
+      # is brittle. Upload *-opera.zip at addons.opera.com/developer by hand.

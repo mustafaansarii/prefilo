@@ -1,0 +1,51 @@
+{
+  "type": "object",
+  "properties": {
+    "disableAi": {
+      "type": "boolean",
+      "title": "Disable AI",
+      "description": "Force all AI features off."
+    },
+    "allowedAiHosts": {
+      "type": "array",
+      "title": "Allowed AI hosts",
+      "description": "Hostnames permitted as AI endpoints. Supports *.example.com.",
+      "items": {
+        "type": "string"
+      }
+    },
+    "forcedAiEndpoint": {
+      "type": "string",
+      "title": "Forced AI endpoint",
+      "description": "OpenAI-compatible chat-completions URL every user must use."
+    },
+    "forcedAiModel": {
+      "type": "string",
+      "title": "Forced AI model"
+    },
+    "disableAutoFill": {
+      "type": "boolean",
+      "title": "Disable automatic filling"
+    },
+    "disableAiCvParsing": {
+      "type": "boolean",
+      "title": "Disable sending CV text to AI"
+    },
+    "blockedSites": {
+      "type": "array",
+      "title": "Blocked sites",
+      "description": "Host patterns where filling is never allowed.",
+      "items": {
+        "type": "string"
+      }
+    },
+    "allowedSites": {
+      "type": "array",
+      "title": "Allowed sites",
+      "description": "If set, filling is only allowed on these host patterns.",
+      "items": {
+        "type": "string"
+      }
+    }
+  }
+}
