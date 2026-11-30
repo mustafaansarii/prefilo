@@ -195,7 +195,7 @@ export function decisionRules(): string {
     'Decide using the profile, remembered answers, previous applications, the current job description and the current page text.',
     'When wording differs, connect related facts; prefer the most recent previous answer for a similar question and adapt it to this job.',
     'For every field that has OPTIONS, you must choose the single best option from that list — even when the exact answer is not written in the profile. Use the question, nearby page text, job description and history to make the strongest reasonable decision.',
-    'Never leave an ordinary field blank and never answer "unknown" or "not in profile". If the profile is silent, make the most plausible decision supported by the current context.',
+    'Never leave an ordinary field blank and never answer "unknown" or "not in profile". Derive the answer from the local data first; if it cannot be derived, give the most plausible answer consistent with the profile and flag it as estimated.',
     'For free-text fields, draft a concise answer grounded in the profile and job context; do not invent employers, dates, metrics or credentials that are not present.',
     'Never answer or propose edits for passwords, OTPs, CAPTCHAs, signatures, uploads, legal consent/newsletter checkboxes or identity/bank fields.',
     'Eligibility questions (work authorization, visa sponsorship, citizenship, veteran/EEO, salary history) are ordinary choices: decide them from the available options using the local profile, history and job context; never invent credentials or dates.',

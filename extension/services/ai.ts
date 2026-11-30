@@ -2,6 +2,7 @@ import type { AiAnswersResponse, AiField, JobContext } from '../types/form';
 import { AI_CONTEXT_CHARS, buildAiFacts, customInstructionBlock, decisionRules } from './ai-context';
 import { pickAiOption } from './field-matcher';
 import { isNeverAi } from './sensitive';
+import { GROUP_SEPARATOR } from './checkbox-group';
 import type { AnswerRecord, ApplicationRecord, Profile, Settings } from '../types/profile';
 
 /** Recommended free, OpenAI-compatible provider for this extension. */
@@ -19,8 +20,11 @@ const NON_ANSWERS = /^(?:not in profile|not specified|insufficient|unknown|i don
 export function answerSchema(fields: AiField[]): Record<string, unknown> {
   return {
     type: 'object',
-    properties: Object.fromEntries(fields.map((field) => [field.id, { type: 'string' }])),
-    required: fields.map((field) => field.id),
+    properties: {
+      ...Object.fromEntries(fields.map((field) => [field.id, { type: 'string' }])),
+      _estimated: { type: 'array', items: { type: 'string' } },
+    },
+    required: [...fields.map((field) => field.id), '_estimated'],
     additionalProperties: false,
   };
 }
@@ -31,6 +35,9 @@ export function answerSchema(fields: AiField[]): Record<string, unknown> {
  * project backend is involved. Ordinary answers are guided by the local data
  * and the current page; hard safety rules are enforced before any write.
  */
+/** Large forms are split so one provider call never carries 40+ questions. */
+export const AI_BATCH_SIZE = 15;
+
 export async function answerFields(
   profile: Profile,
   fields: AiField[],
@@ -40,6 +47,47 @@ export async function answerFields(
   job: JobContext | undefined = undefined,
   resumeText?: string,
   pageText?: string,
+): Promise<AiAnswersResponse> {
+  const merged: Record<string, string> = {};
+  const estimated = new Set<string>();
+  const errors: string[] = [];
+  let fatal = false;
+  const run = async (list: AiField[], note = '') => {
+    for (let start = 0; start < list.length && !fatal; start += AI_BATCH_SIZE) {
+      const batch = list.slice(start, start + AI_BATCH_SIZE);
+      const result = await answerFieldBatch(profile, batch, settings, answers, applications, job, resumeText, pageText, note);
+      Object.assign(merged, result.answers);
+      result.estimated?.forEach((id) => estimated.add(id));
+      if (result.error && !errors.includes(result.error)) errors.push(result.error);
+      // Stop on auth/config errors: later calls would fail the same way.
+      if (result.error && /\b(?:401|403|invalid)\b/i.test(result.error)) fatal = true;
+    }
+  };
+  await run(fields);
+
+  // Second pass: anything still unanswered (an option that did not match, an
+  // empty reply) gets one focused retry so the user is not left with gaps.
+  const leftover = fields.filter((field) => !merged[field.id] && !isNeverAi([field.label, field.context, field.hint ?? ''].join(' ')));
+  if (leftover.length && !fatal) {
+    await run(leftover, 'RETRY: a previous attempt left these fields unanswered. Answer each one now. For fields with OPTIONS reply with the exact option.value (or its number). For text fields derive or estimate a value and list estimates in "_estimated".');
+    const stillMissing = leftover.filter((field) => !merged[field.id]).length;
+    // Only report errors that still matter after the retry.
+    if (!stillMissing) errors.length = 0;
+  }
+  const answered = { answers: merged, ...(estimated.size ? { estimated: [...estimated].filter((id) => merged[id]) } : {}) };
+  return errors.length ? { ...answered, error: errors.join(' ') } : answered;
+}
+
+async function answerFieldBatch(
+  profile: Profile,
+  fields: AiField[],
+  settings: Settings,
+  answers: AnswerRecord[] = [],
+  applications: ApplicationRecord[] = [],
+  job: JobContext | undefined = undefined,
+  resumeText?: string,
+  pageText?: string,
+  retryNote = '',
 ): Promise<AiAnswersResponse> {
   if (!settings.aiEnabled || settings.aiProvider !== 'openai-compatible' || !settings.aiApiKey || !fields.length) {
     return { answers: {} };
@@ -99,11 +147,15 @@ export async function answerFields(
             'Eligibility questions (work authorization, visa sponsorship, citizenship, veteran/EEO, salary history) are ordinary choices: decide them from the available options using the profile, history and job context. Never invent credentials or dates.',
             decisionRules(),
             customInstructionBlock(settings),
-            'You must decide every listed ordinary field. Empty answers, "unknown", "not in profile" and "cannot determine" are rejected.',
+            'Answer EVERY listed field; the user wants zero manual work. First DERIVE answers from the local data: compute years with a skill from experience dates and descriptions that mention it, split names, take city/state/country/postal code from the location, reuse summary, projects and previous answers for open questions.',
+            'If a value truly cannot be derived, give the most plausible answer consistent with the profile and job context, and put that field id in the "_estimated" array so the user can double-check it. Never invent employers, degrees, certifications or licences the profile does not list.',
             'For long text fields, write 3-6 specific sentences using concrete facts from the local data; for other fields, keep the answer short.',
             'For select/radio/combobox fields, return exactly one option.value from that field’s OPTIONS. Never invent an option outside that list.',
-            'If the exact answer is not in the profile, infer the most reasonable option from the question, CURRENT PAGE TEXT, job description, history and profile context. Do not leave the field blank.',
-            'Return ONLY a JSON object mapping each field id to its answer string. Do not wrap the JSON in markdown or code fences.',
+            'For checkboxgroup fields ("select all that apply"), return every applicable option.value joined with "||" (for example "python||sql"). Only choose options supported by the profile or context; never pick consent/terms options.',
+            'If the exact answer is not in the profile, infer the most reasonable option from the question, CURRENT PAGE TEXT, job description, history and profile context.',
+            'Work authorization and visa sponsorship are different questions. Answer "require sponsorship" with Yes only if the profile says sponsorship is needed; being authorized today does not mean "Yes" to sponsorship. Read negated wording ("do NOT require", "will you not") carefully.',
+            'Return ONLY a JSON object mapping each field id to its answer string, plus "_estimated": an array of field ids you had to estimate. Do not wrap the JSON in markdown or code fences.',
+            retryNote,
             buildAiFacts(
               { profile, answers, applications, job, pageText, resumeText, settings, focus },
               factsBudget(compact),
@@ -159,7 +211,16 @@ export async function fetchWithCompactRetry(
     body: JSON.stringify(buildBody(compact, relaxed)),
   });
 
-  const first = await fetch(endpoint, options(false, false));
+  let first = await fetch(endpoint, options(false, false));
+  if (first.status === 429) {
+    // One bounded retry honouring Retry-After; never loop on a rate limit.
+    const delay = retryAfterMs(first.headers.get('retry-after'));
+    if (delay !== null) {
+      await first.text().catch(() => '');
+      await new Promise((resolve) => setTimeout(resolve, delay));
+      first = await fetch(endpoint, options(false, false));
+    }
+  }
   if (first.ok || (first.status !== 413 && first.status !== 400)) {
     return { response: first, compacted: false, relaxed: false };
   }
@@ -175,6 +236,16 @@ export async function fetchWithCompactRetry(
     return { response: relaxed, compacted: false, relaxed: true };
   }
   return { response: first, compacted: false, relaxed: false };
+}
+
+/** Retry-After in ms, capped at 8s. Missing header → 2s. Longer waits are not retried. */
+export function retryAfterMs(header: string | null): number | null {
+  if (!header) return 2_000;
+  const seconds = Number(header);
+  const ms = Number.isFinite(seconds) ? seconds * 1000 : Date.parse(header) - Date.now();
+  if (!Number.isFinite(ms)) return 2_000;
+  if (ms > 8_000) return null;
+  return Math.max(0, ms);
 }
 
 /** Keep reasoning-model JSON answers small enough for low free-tier token limits. */
@@ -256,9 +327,9 @@ function parseAnswers(content: string, fields: AiField[]): AiAnswersResponse {
   for (const field of fields) {
     const raw = parsed[field.id];
     if (raw === null || raw === undefined) continue;
-    let answer = Array.isArray(raw) ? raw.join(', ') : String(raw);
+    let answer = Array.isArray(raw) ? raw.join(field.kind === 'checkboxgroup' ? GROUP_SEPARATOR : ', ') : String(raw);
     answer = answer.trim().replace(/^["']|["']$/g, '').replace(/^(?:answer|response)\s*:\s*/i, '').trim();
-    const limit = ['textarea', 'contenteditable', 'select', 'radio', 'combobox'].includes(field.kind) ? 2000 : 500;
+    const limit = ['textarea', 'contenteditable', 'select', 'radio', 'combobox', 'checkboxgroup'].includes(field.kind) ? 2000 : 500;
     if (!answer || answer.length > limit) continue;
     if (isNeverAi([field.label, field.context, field.hint ?? ''].join(' '))) continue;
     if (['select', 'radio', 'combobox'].includes(field.kind) && field.options.length) {
@@ -278,5 +349,8 @@ function parseAnswers(content: string, fields: AiField[]): AiAnswersResponse {
   if (!Object.keys(answers).length) {
     return { answers: {}, error: 'AI could not decide any safe answers for these fields — review them manually.' };
   }
-  return { answers };
+  const flagged = Array.isArray(parsed._estimated)
+    ? parsed._estimated.map(String).filter((id) => id in answers)
+    : [];
+  return flagged.length ? { answers, estimated: flagged } : { answers };
 }

@@ -1,7 +1,8 @@
 import { isQuestionLike, isSensitiveQuestion, normalizeQuestion, questionSimilarity } from './answer-history';
 import { sourceFromReason } from './application-history';
 import { chooseOption, coerceValue, isPlaceholderOption, matchField, pickAiOption, type FieldMatch } from './field-matcher';
-import { isNeverAi } from './sensitive';
+import { isNeverAi, isNeverFill } from './sensitive';
+import { applyCheckboxGroup, formatGroupValue, GROUP_SEPARATOR, parseGroupValue } from './checkbox-group';
 import { readJobContext } from './job-context';
 import { comboBoxOptionNodes, comboBoxOptions, detectFields, readPageText, readValue } from './form-detector';
 import type {
@@ -62,7 +63,7 @@ export async function autofillPage(
     await primeComboBoxOptions(pending);
     const ai = await requestAiAnswers(profile, pending.map((field) => toAiField(field, hints.get(field.id))), job, pageText);
     for (const field of pending) {
-      await fillOne(field, aiMatch(field, ai.answers[field.id] ?? '', ai.error), resume, results, options.onlyEmpty);
+      await fillOne(field, aiMatch(field, ai.answers[field.id] ?? '', ai.error, ai.estimated?.includes(field.id)), resume, results, options.onlyEmpty);
     }
   }
 
@@ -174,6 +175,8 @@ async function fillOne(
   if (accepted) field.element.dataset.jaaAutoFilledAt = String(Date.now());
   results.push(result);
   highlight(field, result.status);
+  // Estimated AI values are filled but outlined amber so they stand out.
+  if (accepted && reason.startsWith(ESTIMATED_NOTE)) field.element.dataset.jaaReview = 'uncertain';
 }
 
 /** A real answer already on the page, not a prompt or an empty placeholder. */
@@ -187,6 +190,7 @@ export function hasExistingValue(field: DetectedField): boolean {
   const value = readValue(field.element, field.kind).trim();
   if (!value) return false;
   if (field.kind === 'checkbox') return value === 'true';
+  if (field.kind === 'checkboxgroup') return parseGroupValue(value).length > 0;
   if (field.kind === 'select' && field.element instanceof HTMLSelectElement) {
     const selected = Array.from(field.element.options).find((option) => option.selected);
     const label = selected?.text ?? selected?.textContent ?? '';
@@ -259,6 +263,7 @@ function chooseMatch(field: DetectedField, match: FieldMatch, answers: AnswerRec
 }
 
 function rememberedMatch(field: DetectedField, answers: AnswerRecord[]): FieldMatch | null {
+  if (field.kind === 'checkboxgroup') return null;
   const label = field.label || field.name || field.placeholder;
   if (!label || !isQuestionLike(label, field.kind) || isSensitiveQuestion(label)) return null;
   const normalized = normalizeQuestion(label);
@@ -316,7 +321,45 @@ async function setAndVerify(field: DetectedField, value: string | boolean): Prom
       field.element.focus();
     }
   }
+  // Masked inputs (phone, date, salary) and some React widgets ignore a
+  // programmatic value but accept real keystrokes. Type the first candidate
+  // character by character as a last resort.
+  if (typeable(field) && typeof value === 'string') {
+    clearInvalidState(field);
+    await typeLikeUser(field.element as HTMLInputElement | HTMLTextAreaElement, value);
+    await wait(150);
+    if (verify(field, value)) return true;
+  }
   return false;
+}
+
+const TYPEABLE = new Set(['text', 'email', 'tel', 'url', 'number', 'date', 'textarea']);
+
+function typeable(field: DetectedField): boolean {
+  return TYPEABLE.has(field.kind)
+    && (field.element instanceof HTMLInputElement || field.element instanceof HTMLTextAreaElement);
+}
+
+/** Clear the field, then send keydown/beforeinput/input/keyup per character. */
+export async function typeLikeUser(element: HTMLInputElement | HTMLTextAreaElement, text: string): Promise<void> {
+  const prototype = element instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+  const setter = Object.getOwnPropertyDescriptor(prototype, 'value')?.set;
+  element.focus();
+  setter?.call(element, '');
+  element.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'deleteContentBackward' }));
+  // Long answers are typed in chunks so a 2,000-character essay stays fast.
+  const step = text.length > 200 ? 40 : 1;
+  for (let index = 0; index < text.length; index += step) {
+    const chunk = text.slice(index, index + step);
+    const key = chunk.length === 1 ? chunk : 'Unidentified';
+    element.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+    element.dispatchEvent(new InputEvent('beforeinput', { bubbles: true, cancelable: true, inputType: 'insertText', data: chunk }));
+    setter?.call(element, element.value + chunk);
+    element.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: chunk }));
+    element.dispatchEvent(new KeyboardEvent('keyup', { key, bubbles: true }));
+    if (step === 1 && index % 8 === 7) await wait(5);
+  }
+  element.dispatchEvent(new Event('change', { bubbles: true }));
 }
 
 /** Remove stale validation left by an earlier rejected attempt before retrying. */
@@ -327,7 +370,7 @@ function clearInvalidState(field: DetectedField): void {
 }
 
 function valueCandidates(field: DetectedField, value: string | boolean): Array<string | boolean> {
-  if (typeof value === 'boolean' || ['checkbox', 'radio', 'select', 'combobox', 'file', 'number', 'date', 'url'].includes(field.kind)) return [value];
+  if (typeof value === 'boolean' || ['checkbox', 'checkboxgroup', 'radio', 'select', 'combobox', 'file', 'number', 'date', 'url'].includes(field.kind)) return [value];
   const base = String(value).trim();
   if (dateLike(field)) {
     const candidates: string[] = [base];
@@ -487,6 +530,10 @@ function applyValue(field: DetectedField, value: string | boolean): void {
     applyRadio(field, value);
     return;
   }
+  if (field.kind === 'checkboxgroup') {
+    if (element instanceof HTMLInputElement) applyCheckboxGroup(element, parseGroupValue(value));
+    return;
+  }
   if (field.kind === 'select') {
     if (value === '') return;
     // Dependent selects (Country → State) can change options after detection,
@@ -554,6 +601,13 @@ function verify(field: DetectedField, value: string | boolean): boolean {
   if (browserValidationMessage(field)) return false;
   const actual = readValue(field.element, field.kind);
   if (field.kind === 'checkbox') return actual === String(Boolean(value));
+  if (field.kind === 'checkboxgroup') {
+    // Every requested, non-consent option must now be ticked.
+    const ticked = new Set(parseGroupValue(actual));
+    const labels = new Map(field.options.map((option) => [option.value, option.label]));
+    const wanted = parseGroupValue(value).filter((item) => !isNeverFill(labels.get(item) ?? item));
+    return wanted.length > 0 && wanted.every((item) => ticked.has(item));
+  }
   if (field.kind === 'select' || field.kind === 'radio' || field.kind === 'combobox') {
     const option = field.options.find((item) => item.value === String(value));
     return equivalent(field, String(value), actual) || Boolean(option && equivalent(field, option.label, actual));
@@ -685,12 +739,35 @@ async function requestAiAnswers(
   }
 }
 
-function aiMatch(field: DetectedField, answer: string, aiError?: string): FieldMatch {
+export const ESTIMATED_NOTE = 'AI estimated this — it is not in your profile. Double-check it.';
+
+function aiMatch(field: DetectedField, answer: string, aiError?: string, estimated = false): FieldMatch {
+  const match = decideAiMatch(field, answer, aiError);
+  if (!estimated || match.status !== 'filled') return match;
+  return { ...match, confidence: Math.min(match.confidence, 0.6), reason: `${ESTIMATED_NOTE} ${match.reason}` };
+}
+
+function decideAiMatch(field: DetectedField, answer: string, aiError?: string): FieldMatch {
   const detail = aiError ? ` ${aiError.replace(/\s+/g, ' ').slice(0, 180)}` : '';
   const value = answer.trim().replace(/^["']|["']$/g, '');
   const rejected = /^(?:not in profile|not specified|insufficient|unknown|i don't know|cannot determine|unable to determine|no answer)$/i.test(value);
   if (!value || rejected) {
     return { value: null, confidence: 0, status: 'uncertain', reason: `AI could not decide an answer — review manually.${detail}` };
+  }
+  if (field.kind === 'checkboxgroup') {
+    const picked = splitMulti(value)
+      .map((part) => chooseOption(field.options, part) ?? field.options.find((option) => option.value === part) ?? null)
+      .filter((option): option is NonNullable<typeof option> => Boolean(option))
+      .filter((option) => !isNeverFill(option.label));
+    if (!picked.length) {
+      return { value: null, confidence: 0, status: 'uncertain', reason: `AI did not pick any valid option — review manually.${detail}` };
+    }
+    return {
+      value: formatGroupValue(picked.map((option) => option.value)),
+      confidence: 0.8,
+      status: 'filled',
+      reason: `AI selected ${picked.map((option) => `"${option.label}"`).join(', ')} — review before submitting.`,
+    };
   }
   if (field.kind === 'select' || field.kind === 'radio' || field.kind === 'combobox') {
     // Decide an actual option even when the profile does not state the answer.
@@ -728,6 +805,21 @@ function aiMatch(field: DetectedField, answer: string, aiError?: string): FieldM
     status: 'filled',
     reason: 'AI drafted an answer from the current application context — review before submitting.',
   };
+}
+
+/** Split an AI multi-select answer: "a||b", JSON array text, or comma/semicolon/newline lists. */
+export function splitMulti(value: string): string[] {
+  const text = value.trim();
+  if (text.startsWith('[')) {
+    try {
+      const parsed = JSON.parse(text) as unknown;
+      if (Array.isArray(parsed)) return parsed.map((item) => String(item).trim()).filter(Boolean);
+    } catch {
+      // fall through to delimiter splitting
+    }
+  }
+  const separator = text.includes(GROUP_SEPARATOR) ? GROUP_SEPARATOR : /[;\n]|,(?![^()]*\))/;
+  return text.split(separator).map((part) => part.trim()).filter(Boolean);
 }
 
 async function watchForNewFields(
@@ -782,7 +874,7 @@ async function watchForNewFields(
       await primeComboBoxOptions(pending);
       const ai = await requestAiAnswers(profile, pending.map((field) => toAiField(field, freshHints.get(field.id))), job, pageText);
       for (const field of pending) {
-        await fillOne(field, aiMatch(field, ai.answers[field.id] ?? '', ai.error), resume, results, onlyEmpty);
+        await fillOne(field, aiMatch(field, ai.answers[field.id] ?? '', ai.error, ai.estimated?.includes(field.id)), resume, results, onlyEmpty);
       }
     }
   }

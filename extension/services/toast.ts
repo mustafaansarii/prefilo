@@ -154,11 +154,7 @@ export function showFillToast(summary: FillToastSummary): void {
 
   const icon = document.createElement('div');
   icon.className = 'icon';
-  icon.innerHTML = tone === 'ok'
-    ? '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>'
-    : tone === 'warn'
-      ? '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 9v4"/><path d="M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg>'
-      : '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>';
+  icon.append(toneIcon(tone));
 
   const body = document.createElement('div');
   body.className = 'body';
@@ -204,4 +200,28 @@ export function showFillToast(summary: FillToastSummary): void {
   close.addEventListener('click', remove);
   card.addEventListener('pointerenter', pause);
   card.addEventListener('pointerleave', resume);
+}
+
+const SVG_NS = 'http://www.w3.org/2000/svg';
+
+/** Build the toast icon with DOM APIs (no innerHTML, so store linters stay clean). */
+function toneIcon(tone: 'ok' | 'warn' | 'info'): SVGSVGElement {
+  const svg = document.createElementNS(SVG_NS, 'svg');
+  const attrs: Record<string, string> = {
+    width: '16', height: '16', viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor',
+    'stroke-width': tone === 'ok' ? '2.5' : '2.2', 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true',
+  };
+  for (const [key, value] of Object.entries(attrs)) svg.setAttribute(key, value);
+  const shapes: Array<[string, Record<string, string>]> = tone === 'ok'
+    ? [['path', { d: 'M20 6 9 17l-5-5' }]]
+    : tone === 'warn'
+      ? [['path', { d: 'M12 9v4' }], ['path', { d: 'M12 17h.01' }],
+        ['path', { d: 'M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z' }]]
+      : [['circle', { cx: '11', cy: '11', r: '7' }], ['path', { d: 'm20 20-3.5-3.5' }]];
+  for (const [tag, shapeAttrs] of shapes) {
+    const node = document.createElementNS(SVG_NS, tag);
+    for (const [key, value] of Object.entries(shapeAttrs)) node.setAttribute(key, value);
+    svg.append(node);
+  }
+  return svg;
 }

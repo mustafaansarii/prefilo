@@ -1,6 +1,6 @@
 export type FieldKind =
   | 'text' | 'email' | 'tel' | 'url' | 'number' | 'date'
-  | 'textarea' | 'select' | 'combobox' | 'radio' | 'checkbox' | 'file' | 'contenteditable';
+  | 'textarea' | 'select' | 'combobox' | 'radio' | 'checkbox' | 'checkboxgroup' | 'file' | 'contenteditable';
 
 export interface DetectedField {
   id: string;
@@ -94,6 +94,8 @@ export interface AiAnswersRequest {
 
 export interface AiAnswersResponse {
   answers: Record<string, string>;
+  /** Field ids whose answer was estimated because the local data did not state it. */
+  estimated?: string[];
   error?: string;
 }
 

@@ -1,4 +1,7 @@
 import { isPlaceholderOption } from './placeholders';
+import {
+  checkboxGroupLabel, checkboxGroupMembers, checkboxGroupOptions, isGroupedCheckbox, readCheckboxGroup,
+} from './checkbox-group';
 import type { DetectedField, FieldKind } from '../types/form';
 
 const FIELD_SELECTOR = [
@@ -25,6 +28,7 @@ export function detectFields(root: ParentNode = document): DetectedField[] {
 
   const visible = elements.filter((element) => isVisibleAndEditable(element));
   const seenRadioGroups = new Set<string>();
+  const seenCheckboxes = new Set<HTMLElement>();
 
   return visible.flatMap((element, index) => {
     if (isRadio(element)) {
@@ -32,10 +36,17 @@ export function detectFields(root: ParentNode = document): DetectedField[] {
       if (seenRadioGroups.has(key)) return [];
       seenRadioGroups.add(key);
     }
+    const grouped = isGroupedCheckbox(element);
+    if (grouped) {
+      if (seenCheckboxes.has(element)) return [];
+      for (const box of checkboxGroupMembers(element)) seenCheckboxes.add(box);
+    }
 
     const id = (element.dataset.jaaFieldId ??= `jaa-field-${Date.now()}-${index}`);
-    const kind = fieldKind(element);
-    const label = isRadio(element) ? radioGroupLabel(element) : findLabel(element);
+    const kind: FieldKind = grouped ? 'checkboxgroup' : fieldKind(element);
+    const label = isRadio(element)
+      ? radioGroupLabel(element)
+      : grouped ? (checkboxGroupLabel(element) || findLabel(element)) : findLabel(element);
     // A resolved label can still be a global utility menu; it is never a question.
     if (UTILITY_HINT.test(label)) return [];
     element.dataset.jaaLabel = label;
@@ -59,7 +70,9 @@ export function detectFields(root: ParentNode = document): DetectedField[] {
           ? radioGroupOptions(element as HTMLInputElement)
           : kind === 'combobox'
             ? comboBoxOptions(element)
-            : [],
+            : kind === 'checkboxgroup'
+              ? checkboxGroupOptions(element as HTMLInputElement)
+              : [],
       accept: kind === 'file' ? input.accept : '',
       element,
     }];
@@ -327,6 +340,7 @@ function isPlaceholderChoice(label: string): boolean {
 }
 
 export function readValue(element: HTMLElement, kind: FieldKind): string {
+  if (kind === 'checkboxgroup' && element instanceof HTMLInputElement) return readCheckboxGroup(element);
   if (isRadio(element)) {
     return sameGroupRadios(element).find((radio) => radio.checked)?.value ?? '';
   }

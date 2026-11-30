@@ -2,6 +2,7 @@ import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
 import { GROQ_ENDPOINT, GROQ_MODEL } from '../services/ai';
 import { normalizeQuestion } from '../services/answer-history';
 import { buildApplicationRecord } from '../services/application-history';
+import { applyPolicy, loadPolicy } from '../services/policy';
 import type { FillReport } from '../types/form';
 import {
   PROFILE_VERSION,
@@ -143,15 +144,24 @@ export async function deleteResume(id: string): Promise<void> {
   }
 }
 
-export async function getSettings(): Promise<Settings> {
+/** The user's own saved settings, before any enterprise policy is applied. */
+async function storedSettings(): Promise<Settings> {
   const stored = await (await db()).get('settings', MAIN_KEY);
   return { ...defaultSettings(), ...stored };
 }
 
+/** Effective settings: user choices narrowed by managed (enterprise) policy. */
+export async function getSettings(): Promise<Settings> {
+  const [settings, policy] = await Promise.all([storedSettings(), loadPolicy()]);
+  return applyPolicy(settings, policy);
+}
+
 export async function updateSettings(patch: Partial<Settings>): Promise<Settings> {
-  const next: Settings = { ...(await getSettings()), ...patch, key: MAIN_KEY, manualSubmissionOnly: true };
+  // Persist the user's raw choice; policy is re-applied on every read, so a
+  // removed policy restores the user's own settings.
+  const next: Settings = { ...(await storedSettings()), ...patch, key: MAIN_KEY, manualSubmissionOnly: true };
   await (await db()).put('settings', next);
-  return next;
+  return applyPolicy(next, await loadPolicy());
 }
 
 export async function listAnswers(): Promise<AnswerRecord[]> {

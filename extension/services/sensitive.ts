@@ -7,7 +7,6 @@ const NEVER_FILL_SOURCE = [
   'date of birth', 'birthdate', '\\bdob\\b',
   'criminal', 'signature',
   'terms', 'conditions', 'privacy policy', 'newsletter', 'subscribe', 'consent', 'i accept',
-  'middle name', 'middle initial',
   'emergency contact', 'next of kin', 'spouse', 'dependent', 'guardian', 'cardholder',
 ].join('|');
 

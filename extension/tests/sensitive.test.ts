@@ -16,7 +16,7 @@ describe('shared safety denylist', () => {
       'Date of birth', 'Aadhaar number', 'Passport number', 'Driver license number',
       'Bank account number', 'National Insurance number', 'Criminal history',
       'Emergency contact name', 'Spouse name', 'Cardholder name', 'Signature',
-      'I agree to the terms', 'I Accept', 'Subscribe to newsletter', 'Middle name',
+      'I agree to the terms', 'I Accept', 'Subscribe to newsletter',
     ]) {
       expect(isNeverFill(label), label).toBe(true);
       expect(isSensitiveQuestion(label), label).toBe(true);

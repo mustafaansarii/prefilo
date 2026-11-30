@@ -3,6 +3,7 @@ import type { DetectedField } from '../types/form';
 import { isResumeLikeField } from './form-detector';
 import { isPlaceholderOption } from './placeholders';
 import { isNeverFill } from './sensitive';
+import { formatGroupValue } from './checkbox-group';
 
 export { isPlaceholderOption } from './placeholders';
 
@@ -79,10 +80,21 @@ export function matchField(field: DetectedField, profile: Profile, includeResume
       : { value: null, confidence: 0, status: 'skipped', reason: 'Upload a CV in the dashboard to enable this field.' };
   }
 
+  // Middle name comes straight from the full name; with no middle name the
+  // correct answer is an empty field, so nothing is sent to AI to invent one.
+  if (/\bmiddle (?:name|initial)\b/.test(primary) && !THIRD_PARTY.test(primary)) {
+    const parts = profile.contact.fullName.trim().split(/\s+/);
+    const middle = parts.length >= 3 ? parts.slice(1, -1).join(' ') : '';
+    if (!middle) return { value: null, confidence: 1, status: 'skipped', reason: 'No middle name in your profile — left blank, which is correct.' };
+    const value = /initial/.test(primary) ? middle[0]!.toUpperCase() : middle;
+    return { value, confidence: 1, status: 'filled', reason: 'Middle name taken from your full name.' };
+  }
+
   if (isNeverFill(primary)) {
     return { value: null, confidence: 1, status: 'skipped', reason: 'Sensitive or consent field — decide this manually.' };
   }
 
+  if (field.kind === 'checkboxgroup') return matchCheckboxGroup(primary, field, profile);
   if (field.kind === 'checkbox') return matchCheckbox(text, profile);
   if (field.kind === 'radio' || field.kind === 'combobox') return matchChoice(text, field, profile);
 
@@ -128,6 +140,37 @@ export function matchField(field: DetectedField, profile: Profile, includeResume
   return { value: null, confidence: 0, status: 'uncertain', reason: 'No reliable profile match — review manually.' };
 }
 
+const SKILL_QUESTION = /\b(?:skills?|technolog(?:y|ies)|languages?|frameworks?|tools?|platforms?|stack|familiar|proficien|experience with|worked with|select all)\b/;
+
+/**
+ * "Which of these do you know? (select all that apply)" — tick the options
+ * that match skills listed in the profile. Anything else is left to AI or
+ * manual review; we never tick boxes the profile does not support.
+ */
+export function matchCheckboxGroup(primary: string, field: DetectedField, profile: Profile): FieldMatch {
+  const options = field.options.filter((option) => !isNeverFill(option.label));
+  if (!options.length) {
+    return { value: null, confidence: 0, status: 'skipped', reason: 'Only consent-style options — decide this manually.' };
+  }
+  if (SKILL_QUESTION.test(primary) && profile.skills.length) {
+    const skills = profile.skills.map((skill) => normalize(skill)).filter(Boolean);
+    const picked = options.filter((option) => {
+      const label = normalize(option.label || option.value);
+      return Boolean(label) && skills.some((skill) => skill === label || aliasEquivalent(skill, label)
+        || (label.length > 2 && containsWord(skill, label)) || (skill.length > 2 && containsWord(label, skill)));
+    });
+    if (picked.length) {
+      return {
+        value: formatGroupValue(picked.map((option) => option.value)),
+        confidence: 0.9,
+        status: 'filled',
+        reason: `Ticked ${picked.length} option${picked.length === 1 ? '' : 's'} that match skills in your profile.`,
+      };
+    }
+  }
+  return { value: null, confidence: 0, status: 'uncertain', reason: 'Multi-select question — AI can choose options if enabled; otherwise review manually.' };
+}
+
 interface Rule {
   name: string;
   test: (text: string) => boolean;
@@ -135,6 +178,17 @@ interface Rule {
 }
 
 const has = (pattern: RegExp) => (text: string) => pattern.test(text);
+
+/**
+ * "Years of experience" for the whole career, not for one skill. "Years of
+ * experience with Python" must go to AI/manual: answering it with total
+ * experience overstates or understates the candidate.
+ */
+function totalExperienceQuestion(text: string): boolean {
+  const asksYears = /\byears? of (?:\w+ ){0,2}experience\b|\btotal (?:\w+ )?experience\b|\byears experience\b|\bexperience range\b|\bhow many years\b.*\bexperience\b/.test(text);
+  const specific = /\bexperience (?:with|in|using|on|of) (?!(?:the )?(?:industry|software|work|total))\w|\bwith (?:\w+ ){0,2}(?:experience)\b|\byears? (?:of )?(?:\w+ )?(?:python|java|react|sql|aws|sales|management|leadership)\b/.test(text);
+  return asksYears && !specific;
+}
 
 function customerQuestion(text: string): boolean {
   return /\b(?:customer|client)[- ]facing\b|\b(?:customers|clients)\b/.test(text);
@@ -153,11 +207,12 @@ function customerExperienceAnswer(profile: Profile): string {
 }
 
 const rules: Rule[] = [
+  { name: 'phone country code', test: has(/\b(?:country|dial(?:ling)?|calling) code\b/), value: (p) => p.contact.phone.match(/^\s*(\+\d{1,3})/)?.[1] ?? '' },
   { name: 'email', test: has(/\be-?mail\b|\bemail address\b/), value: (p) => p.contact.email },
   { name: 'phone', test: has(/\bphone\b|\bmobile\b|\btelephone\b|\bcontact number\b|\bcell number\b/), value: (p) => p.contact.phone },
   { name: 'first name', test: has(/\bfirst name\b|\bgiven name\b/), value: (p) => p.contact.fullName.split(/\s+/)[0] ?? '' },
-  { name: 'last name', test: has(/\blast name\b|\bsurname\b|\bfamily name\b/), value: (p) => p.contact.fullName.split(/\s+/).slice(1).join(' ') },
-  { name: 'linkedin', test: has(/\blinkedin\b/), value: (p) => p.contact.linkedin },
+  { name: 'last name', test: has(/\blast name\b|\bsurname\b|\bfamily name\b/), value: (p) => { const parts = p.contact.fullName.trim().split(/\s+/); return parts.length >= 2 ? parts.at(-1)! : ''; } },
+  { name: 'linkedin', test: has(/\blinked ?in\b/), value: (p) => p.contact.linkedin },
   { name: 'github', test: has(/\bgithub\b|\bgit hub\b/), value: (p) => p.contact.github },
   { name: 'portfolio', test: has(/\bportfolio\b|\bwebsite\b|\bpersonal site\b/), value: (p) => p.contact.portfolio },
   {
@@ -169,18 +224,22 @@ const rules: Rule[] = [
   { name: 'city', test: has(/\bcity\b|\bcurrent city\b/), value: (p) => (p.contact.location.split(',')[0] ?? '').trim() },
   {
     name: 'state',
-    test: has(/\bstate\b|\bprovince\b/),
+    // "Please state your salary" is not a US state; require the label to be
+    // about a state/province, not use "state" as a verb.
+    test: (text) => /^(?:home |current |residential )?(?:state|province|region)\b|\bstate ?(?:\/|or) ?province\b|\bstate of residence\b|\b(?:home|current) state\b/.test(text.trim())
+      && !/\bstate (?:your|why|how|the|any|if|what|whether)\b/.test(text),
     value: (p) => {
       const parts = p.contact.location.split(',').map((part) => part.trim()).filter(Boolean);
       return parts.length >= 3 ? parts.at(-2) ?? '' : '';
     },
   },
-  { name: 'country', test: has(/\bcountry\b|\bnationality\b/), value: (p) => (p.contact.location.split(',').at(-1) ?? '').trim() },
+  // Nationality/citizenship is not where you live; leave it to the user or AI.
+  { name: 'country', test: (text) => /\bcountry\b/.test(text) && !/\b(?:citizenship|nationality|passport|issu)/.test(text), value: (p) => (p.contact.location.split(',').at(-1) ?? '').trim() },
   { name: 'location', test: has(/\blocation\b|\bwhere are you based\b|\bcurrent address\b/), value: (p) => p.contact.location },
-  { name: 'headline', test: has(/\bheadline\b|\bcurrent role\b|\bdesired role\b/), value: (p) => p.contact.headline },
+  { name: 'headline', test: has(/\bheadline\b|\bcurrent role\b|\bdesired (?:role|job title|position)\b/), value: (p) => p.contact.headline },
   { name: 'current company', test: has(/\bcurrent company\b|\bcurrent employer\b|\bcompany name\b/), value: (p) => p.experience.find((e) => e.current)?.company ?? p.experience[0]?.company ?? '' },
   { name: 'job title', test: has(/\bjob title\b|\bcurrent title\b|\bdesignation\b|\bposition title\b/), value: (p) => p.experience.find((e) => e.current)?.title ?? p.experience[0]?.title ?? '' },
-  { name: 'experience', test: has(/\byears? of experience\b|\btotal experience\b|\byears experience\b|\bexperience range\b/), value: (p) => p.totalExperience },
+  { name: 'experience', test: totalExperienceQuestion, value: (p) => p.totalExperience },
   {
     name: 'availability',
     test: has(/\bavailable to start\b|\bwhen can you (?:start|join)\b|\bavailability\b|\bnotice period\b|\bnotice\b/),
@@ -191,7 +250,8 @@ const rules: Rule[] = [
     test: has(/\bexpected salary\b|\bdesired salary\b|\bsalary expectations?\b|\bcompensation expectations?\b/),
     value: (p) => p.preferences.expectedSalary,
   },
-  { name: 'current salary', test: has(/\bcurrent salary\b|\bcurrent compensation\b/), value: (p) => p.preferences.currentSalary },
+  { name: 'current salary', test: has(/\bcurrent (?:salary|compensation|ctc|base pay)\b|\bcurrent annual (?:salary|ctc)\b/), value: (p) => p.preferences.currentSalary },
+  { name: 'expected ctc', test: has(/\bexpected ctc\b|\bexpected compensation\b|\bsalary expectation\b|\bdesired (?:pay|compensation)\b/), value: (p) => p.preferences.expectedSalary },
   { name: 'work authorization', test: has(/\bwork authorization\b|\bwork permit\b|\bright to work\b|\bvisa status\b/), value: (p) => p.preferences.workAuthorization },
   { name: 'skills', test: has(/\bskills\b|\btechnologies\b|\btechnical expertise\b/), value: (p) => p.skills.join(', ') },
   {
@@ -227,18 +287,43 @@ function preferenceFor(text: string, profile: Profile): FieldMatch | null {
   if (/\bcurrently attending college|currently enrolled|are you a student/.test(text)) return triStateMatch(profile.preferences.currentlyAttendingCollege, 'Currently attending college');
   if (/\bwork from (?:the )?office|onsite|on-site|hybrid|in office|days?\s*\/\s*week/.test(text)) return triStateMatch(profile.preferences.onsite, 'Office/onsite preference');
   if (/\brelocat|\bmove to\b/.test(text)) return triStateMatch(profile.preferences.relocation, 'Relocation preference');
-  if (/\b(authorized to work|work authorization|right to work|authorized|visa sponsorship|sponsorship)\b/.test(text)) {
-    const lower = profile.preferences.workAuthorization.toLowerCase();
-    return triStateMatch(YES.has(lower) ? 'yes' : NO.has(lower) ? 'no' : undefined, 'Work authorization');
+  // Sponsorship must be checked first: "Are you authorized… or will you
+  // require sponsorship?" is a sponsorship question, and answering it with the
+  // authorization value inverts the meaning.
+  if (/\bsponsor(?:ship|ed)?\b|\b(?:h-?1b|visa) (?:support|transfer)\b/.test(text)) {
+    return triStateMatch(sponsorshipNeed(profile), 'Visa sponsorship');
+  }
+  if (/\b(authori[sz]ed to work|work authori[sz]ation|right to work|eligible to work|legally (?:authori[sz]ed|able|permitted))\b/.test(text)) {
+    return triStateMatch(authorizationAnswer(profile.preferences.workAuthorization), 'Work authorization');
   }
   return null;
+}
+
+/** Read free-text authorization like "Yes — no sponsorship needed" or "US citizen". */
+export function authorizationAnswer(value: string): 'yes' | 'no' | undefined {
+  const lower = value.trim().toLowerCase();
+  if (!lower) return undefined;
+  if (/^(?:no|n)\b|\bnot (?:authori[sz]ed|eligible)\b/.test(lower)) return 'no';
+  if (/^(?:yes|y)\b|\b(?:authori[sz]ed|eligible|citizen|permanent resident|green card|right to work|settled status|ilr)\b/.test(lower)) return 'yes';
+  return undefined;
+}
+
+/** Explicit profile choice first, then unambiguous wording in the authorization text. */
+export function sponsorshipNeed(profile: Profile): 'yes' | 'no' | undefined {
+  const explicit = profile.preferences.requiresSponsorship;
+  if (explicit === 'yes' || explicit === 'no') return explicit;
+  const lower = profile.preferences.workAuthorization.toLowerCase();
+  if (/\b(?:no|not|without|don'?t|do not|never)\b[^.]{0,20}\bsponsor/.test(lower)) return 'no';
+  if (/\b(?:need|require|requires|will require|needs)\b[^.]{0,20}\bsponsor/.test(lower)) return 'yes';
+  if (/\bcitizen\b|\bpermanent resident\b|\bgreen card\b/.test(lower)) return 'no';
+  return undefined;
 }
 
 function matchChoice(text: string, field: DetectedField, profile: Profile): FieldMatch {
   const preference = preferenceFor(text, profile);
   if (preference) return booleanToChoice(preference, field);
 
-  if (/\b(years? of experience|experience range)\b/.test(text)) {
+  if (totalExperienceQuestion(text)) {
     const option = chooseOption(field.options, profile.totalExperience);
     if (option) return { value: option.value, confidence: option.score, status: 'filled', reason: `Matched experience to "${option.label}".` };
   }
@@ -331,8 +416,9 @@ export function pickAiOption(options: DetectedField['options'], candidate: strin
     if (selected) return { value: selected.value, label: selected.label || selected.value, score: 0.99 };
   }
 
-  return chooseOption(usable, candidate)
-    ?? { value: usable[0]!.value, label: usable[0]!.label || usable[0]!.value, score: 0.01 };
+  // No silent fallback to the first option: an answer that matches nothing is
+  // not a decision, so the field goes to review instead.
+  return chooseOption(usable, candidate);
 }
 
 /** Backwards-compatible wrapper used by older callers and tests. */

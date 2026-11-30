@@ -1,5 +1,6 @@
 import { mergeFrameReports, type FrameResult } from './frame-merge';
 import { isNeverAi } from './sensitive';
+import { loadPolicy, siteAllowed } from './policy';
 import type { FillToastSummary } from './toast';
 import type {
   ApplyFieldsResponse, FieldEdit, FillReport, FillResultField,
@@ -61,6 +62,9 @@ export async function runOnTab(
 ): Promise<FillReport> {
   if (!/^https?:\/\//.test(tabUrl)) {
     throw new Error('Open a normal http(s) job application page first.');
+  }
+  if (!siteAllowed(tabUrl, await loadPolicy())) {
+    throw new Error('Your organization does not allow filling forms on this site.');
   }
   const frames = await targetFrames(tabId, tabUrl);
   const results: FrameResult[] = [];

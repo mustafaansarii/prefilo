@@ -45,6 +45,8 @@ export interface Preferences {
   expectedSalary: string;
   currentSalary: string;
   workAuthorization: string;
+  /** Separate from authorization: authorized today can still need sponsorship later. */
+  requiresSponsorship: '' | 'yes' | 'no';
   relocation: '' | 'yes' | 'no' | 'open';
   onsite: '' | 'yes' | 'no' | 'open';
   travel: '' | 'yes' | 'no' | 'open';
@@ -210,6 +212,7 @@ export function emptyProfile(): Profile {
       expectedSalary: '',
       currentSalary: '',
       workAuthorization: '',
+      requiresSponsorship: '',
       relocation: '',
       onsite: '',
       travel: '',

@@ -65,7 +65,7 @@ describe('answerFields', () => {
     expect(body.reasoning_effort).toBe('low');
     expect(body.response_format.type).toBe('json_schema');
     expect(body.response_format.json_schema.strict).toBe(true);
-    expect(body.response_format.json_schema.schema.required).toEqual(['field-1']);
+    expect(body.response_format.json_schema.schema.required).toEqual(['field-1', '_estimated']);
     expect(body.messages[0].role).toBe('user');
     expect(body.messages[0].content).toContain('Return ONLY a JSON object');
     expect(body.messages[0].content).toContain('ALL REMEMBERED ANSWERS');
@@ -286,7 +286,9 @@ describe('answerFields', () => {
     ];
 
     const result = await answerFields(seedProfile(), choiceFields, settings);
-    expect(['remote', 'hybrid']).toContain(result.answers['arrangement']);
+    // A placeholder answer is not a decision: the field is left for review
+    // instead of silently taking the first real option.
+    expect(result.answers['arrangement']).toBeUndefined();
     expect(result.answers['authorization']).toBe('yes');
   });
 
@@ -351,6 +353,6 @@ describe('answerSchema', () => {
     ]) as { properties: Record<string, { type: string; enum?: string[] }>; required: string[] };
     expect(schema.properties.work).toEqual({ type: 'string' });
     expect(schema.properties['field-1']).toEqual({ type: 'string' });
-    expect(schema.required).toEqual(['work', 'field-1']);
+    expect(schema.required).toEqual(['work', 'field-1', '_estimated']);
   });
 });

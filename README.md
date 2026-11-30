@@ -1,6 +1,6 @@
 # Job Application Assistant
 
-A local-first Chrome extension that prepares job applications from your CV and profile, reuses answers you have already reviewed, and fills job forms automatically or on demand. **You always review and submit manually.**
+A local-first browser extension for Chrome, Edge, Firefox and Opera that prepares job applications from your CV and profile, reuses answers you have already reviewed, and fills job forms automatically or on demand. **You always review and submit manually.**
 
 There is no backend, account, cloud sync, analytics or subscription. Profile data, CV bytes, extracted text, remembered answers and application history stay in your browser's IndexedDB.
 
@@ -11,11 +11,16 @@ There is no backend, account, cloud sync, analytics or subscription. Profile dat
 - **CV upload and parsing** — PDF, DOCX and TXT are parsed locally with PDF.js and local XML/text parsing. The original file, extracted text and structured profile JSON are stored in IndexedDB and can be downloaded separately.
 - **Profile editor** — contact details, links, summary, experience, education, skills, projects and job preferences.
 - **Automatic + manual autofill** — detected job application forms fill when they load, leaving fields that already contain a value untouched. You can also refill from the toolbar popup or with `Alt + F`, and turn auto-fill off in **Privacy**.
+- **Multi-step wizards** — Workday/Greenhouse-style applications that render step by step (or change the URL with `pushState`) are re-filled automatically on every new step, including conditional follow-up questions.
+- **"Select all that apply" checkbox groups** — grouped checkboxes are treated as one question. Options that match your profile skills are ticked locally; AI can choose the rest. Consent-style options are never ticked.
+- **Human-like typing fallback** — masked or stubborn inputs that ignore programmatic values get real keystroke events.
+- **Enterprise policy** — IT can disable AI, pin an internal AI gateway, or block/allow sites through managed browser policy. See [docs/ENTERPRISE.md](docs/ENTERPRISE.md).
 - **Broad form support** — native inputs, selects, radio groups, checkboxes, React-controlled fields, ARIA/custom comboboxes, embedded iframes, open shadow roots and hidden resume file inputs behind styled dropzones.
 - **Verified writes** — each value is read back after filling. Fields that the page rejects are reported as needing review instead of being counted as filled.
 - **Review report** — filled, uncertain, missing and manual-only fields are grouped and explained. A pre-submit check lists required fields that are still empty or rejected by the browser. **Copy debug JSON** exports exact field-level details.
 - **In-page toast** — after a fill, a small shadow-DOM toast reports how many fields were filled and how many still need review.
 - **Answer memory and history** — safe answers and every filled application are kept locally with page context. Nothing is pruned. Later AI calls can reuse this history as context.
+- **Effortless AI completion** — with AI on, every ordinary field the profile cannot answer is sent to AI. It works answers out from your data first (for example years with a skill from your experience dates, city/state from your location). Fields still unanswered get one focused retry. Values it had to estimate are filled but outlined amber and marked *"AI estimated"* so you can check them in seconds.
 - **Optional AI** — connect any OpenAI-compatible chat-completions endpoint. A free Groq preset is included. AI can answer ordinary questions, draft open-ended responses and choose valid dropdown options from the local context.
 - **Safe assistant** — the popup chat explains blockers using local diagnostics when AI is off or unavailable. It cannot submit, claim submission or fill secrets. Chats are never persisted.
 
@@ -29,19 +34,30 @@ The extension never clicks Submit and never claims that an application was submi
 - identity document, bank account or payment fields
 - file uploads other than your stored CV
 
-Fields such as `Middle Name`, `I Accept`, National Insurance number and Employment Identification number are deliberately left manual.
+Fields such as `I Accept`, National Insurance number and Employment Identification number are deliberately left manual. `Middle Name` is taken from your full name, or correctly left blank if you have none.
 
 AI is opt-in and user-configured. When enabled, it may decide ordinary application choices, including work authorization, visa sponsorship, citizenship, veteran/EEO/disability status and salary-history questions, using your local profile, application history, the job description and the options the page exposes. It must never invent credentials or dates, and custom instructions cannot override the safety rules.
 
-## Install (unpacked, local development)
+## Install
 
-Requirements: Node.js 22+, npm and Google Chrome.
+| Browser | Get it |
+|---|---|
+| Microsoft Edge | Edge Add-ons _(link added once the listing is approved)_ |
+| Firefox | Firefox Add-ons _(link added once approved)_ |
+| Opera | Opera Add-ons _(link added once approved)_ |
+| Chrome, Brave, Vivaldi, Arc | [Latest GitHub release](https://github.com/mustafaansari12/job_application_assistant/releases/latest) → manual install ([guide](docs/INSTALL.md)) |
+
+Maintainers: see [docs/PUBLISHING.md](docs/PUBLISHING.md) for store submission and the automated release pipeline.
+
+## Install from source (local development)
+
+Requirements: Node.js 22+, npm and a Chromium browser or Firefox.
 
 ```bash
-git clone https://github.com/mustafaansarii/job_application_assistant.git
+git clone https://github.com/mustafaansari12/job_application_assistant.git
 cd job_application_assistant/extension
-npm install
-npm run build
+npm install        # also runs "wxt prepare"
+npm run build      # Chrome; also build:edge, build:opera, build:firefox
 ```
 
 Then in Chrome:
@@ -119,7 +135,12 @@ cd extension
 npm test          # unit tests
 npm run typecheck # strict TypeScript check
 npm run build     # production MV3 build
+npm run verify    # all three
+npm run zip:all   # chrome/edge/firefox/opera zips + sources zip
+npm run lint:firefox  # Mozilla add-on linter
 ```
+
+CI (`.github/workflows/ci.yml`) runs these on every push. Pushing a `v*` tag runs `release.yml`, which attaches all store zips to a GitHub Release and submits to each store whose secrets are configured.
 
 Manual smoke test against the included generic form:
 
@@ -127,6 +148,8 @@ Manual smoke test against the included generic form:
 # from the repository root
 python3 -m http.server 8000 --directory docs
 ```
+
+Open <http://localhost:8000/test-wizard.html> for the multi-step case. Each step should fill on its own after you press **Next**, the technology checkboxes should match your profile skills, and the terms checkbox must stay unchecked.
 
 Open <http://localhost:8000/test-form.html>. Auto-fill should fill it after a moment; press **Fill this form now** or `Alt + F` to refill. Confirm the values, dropdown, radio group, relocation checkbox and resume file input are filled. The terms checkbox must stay unchecked.
 

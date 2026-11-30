@@ -26,7 +26,7 @@ function field(overrides: Partial<DetectedField> = {}): DetectedField {
 const profile: Profile = {
   ...seedProfile(),
   preferences: {
-    noticePeriod: '30 days', expectedSalary: '', currentSalary: '', workAuthorization: 'yes', relocation: 'yes',
+    noticePeriod: '30 days', expectedSalary: '', currentSalary: '', workAuthorization: 'yes', requiresSponsorship: '', relocation: 'yes',
     onsite: '', travel: '', currentlyAttendingCollege: '',
   },
 };
@@ -157,10 +157,8 @@ describe('pickAiOption', () => {
     expect(pickAiOption(choices, 'Option 3')?.value).toBe('onsite');
   });
 
-  it('decides a real option even when no profile fact matches', () => {
-    const result = pickAiOption(choices, 'something the profile never mentions');
-    expect(result).not.toBeNull();
-    expect(choices.slice(1).some((option) => option.value === result?.value)).toBe(true);
+  it('never picks an arbitrary option when the answer matches none', () => {
+    expect(pickAiOption(choices, 'something the profile never mentions')).toBeNull();
   });
 
   it('never selects a placeholder option', () => {
@@ -188,7 +186,7 @@ describe('pickAiOption', () => {
       { value: 'yes-id', label: 'Yes' },
       { value: 'no-id', label: 'No' },
     ];
-    expect(pickAiOption(portalChoices, '— Make a Selection —')?.value).toBe('yes-id');
+    expect(pickAiOption(portalChoices, '— Make a Selection —')).toBeNull();
     expect(chooseOption(portalChoices, '— Make a Selection —')).toBeNull();
   });
 });

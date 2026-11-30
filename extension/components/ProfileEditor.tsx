@@ -207,6 +207,7 @@ export function ProfileEditor({ profile, onSave }: { profile: Profile; onSave: (
           <TextField label="Expected salary" value={draft.preferences.expectedSalary} onChange={(event) => preference('expectedSalary', event.target.value)} />
           <TextField label="Current salary" value={draft.preferences.currentSalary} onChange={(event) => preference('currentSalary', event.target.value)} />
           <TextField label="Work authorization" placeholder="e.g. Yes — no sponsorship needed" value={draft.preferences.workAuthorization} onChange={(event) => preference('workAuthorization', event.target.value)} />
+          <PreferenceSelect label="Require visa sponsorship (now or in future)" includeOpen={false} value={draft.preferences.requiresSponsorship ?? ''} onChange={(value) => preference('requiresSponsorship', value as Preferences['requiresSponsorship'])} />
           <label className="block">
             <span className="mb-1 block text-xs font-medium text-slate-600">Willing to relocate</span>
             <select

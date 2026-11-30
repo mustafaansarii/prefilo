@@ -13,6 +13,8 @@ import {
 import { seedProfile } from '../data/seed-profile';
 import { GROQ_ENDPOINT, GROQ_MODEL } from '../services/ai';
 import { extractProfileWithAi } from '../services/cv-ai';
+import { describePolicy, loadPolicy } from '../services/policy';
+import { requestAiDataConsent } from '../services/browser-compat';
 import type { AnswerRecord, ApplicationRecord, Profile, ResumeRecord, Settings } from '../types/profile';
 
 type Tab = 'overview' | 'profile' | 'cv' | 'ai' | 'history' | 'privacy';
@@ -30,6 +32,11 @@ export function Dashboard() {
   const [toast, setToast] = useState<{ message: string; tone: 'slate' | 'green' | 'red' | 'amber' } | null>(null);
   const [fixingProfile, setFixingProfile] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
+  const [policyNotes, setPolicyNotes] = useState<string[]>([]);
+
+  useEffect(() => {
+    void loadPolicy().then((policy) => setPolicyNotes(describePolicy(policy)));
+  }, []);
 
   useEffect(() => {
     void (async () => {
@@ -311,6 +318,14 @@ export function Dashboard() {
           />
         ) : tab === 'ai' ? (
           <div className="space-y-5">
+            {policyNotes.length > 0 && (
+              <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+                <p className="font-semibold">Managed by your organization</p>
+                <ul className="mt-1 list-disc pl-4">
+                  {policyNotes.map((note) => <li key={note}>{note}</li>)}
+                </ul>
+              </div>
+            )}
             <Card
               title="AI answers (optional)"
               description="For questions the normal matcher cannot answer. Off by default; no AI is used until you enable it."
@@ -321,11 +336,20 @@ export function Dashboard() {
                   checked={settings!.aiEnabled}
                   label="Let AI fill unanswered fields"
                   description="Answers are constrained to the profile in this browser. If the profile lacks the answer, the field stays for manual review."
-                  onChange={(checked) => void patchSettings({
-                    aiEnabled: checked,
-                    aiProvider: checked ? 'openai-compatible' : 'none',
-                    ...(checked ? {} : { aiParseCv: false }),
-                  })}
+                  onChange={(checked) => void (async () => {
+                    // Firefox: ask for data-transmission consent inside the click.
+                    if (checked && !(await requestAiDataConsent())) {
+                      notify('AI stays off: data-sharing consent was not granted.', 'amber');
+                      return;
+                    }
+                    const next = await updateSettings({
+                      aiEnabled: checked,
+                      aiProvider: checked ? 'openai-compatible' : 'none',
+                      ...(checked ? {} : { aiParseCv: false }),
+                    });
+                    setSettings(next);
+                    if (checked && !next.aiEnabled) notify('Your organization does not allow AI with this endpoint.', 'amber');
+                  })()}
                 />
                 <Toggle
                   checked={settings!.aiParseCv}
