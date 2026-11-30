@@ -50,6 +50,17 @@ python3 -m http.server 8000 --directory docs
 
 CI runs the same checks on every pull request. A maintainer reviews and merges.
 
+## Using an AI coding agent
+
+The repository carries instructions for AI agents, so the agent starts with the project's rules and commands:
+
+- [`AGENTS.md`](../AGENTS.md) at the repository root is read first by tools that follow the AGENTS.md convention
+  (OpenCode, Codex, Cursor and others). `CLAUDE.md` points Claude Code at the same file.
+- [`.agents/skills/`](../.agents/skills) holds step-by-step workflows the agent loads when the task matches: fixing a
+  form that fills wrongly, extending the end-to-end test, working on AI features, and releasing.
+
+You are still responsible for the change. Read the diff, run the checks, and make sure the rules below hold.
+
 ## Where things live
 
 | Path | Contents |
