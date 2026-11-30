@@ -67,7 +67,9 @@ The extension never clicks Submit. Auto-fill only runs on pages that look like j
 
 ## Install
 
-The extension is free and is distributed through GitHub Releases, not the Chrome Web Store.
+**Microsoft Edge:** install from the [Edge Add-ons store](https://microsoftedge.microsoft.com/addons/detail/jfpclheiipclghbnljdhacdeabfpncen). Store installs update automatically.
+
+**Chrome, Brave and other Chromium browsers:** the extension is not on the Chrome Web Store, so install it from GitHub Releases.
 
 1. Download the `*-chrome.zip` from the [latest release](https://github.com/mustafaansarii/prefilo/releases/latest) and unzip it to a folder you will keep.
 2. Open `chrome://extensions` and enable **Developer mode**.
