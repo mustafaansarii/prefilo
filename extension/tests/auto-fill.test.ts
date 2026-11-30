@@ -66,6 +66,30 @@ describe('auto-fill detection', () => {
     expect(looksLikeJobApplication('https://example.com/login')).toBe(false);
   });
 
+  it('auto-fills a Google Form that asks for job-specific details', () => {
+    document.body.innerHTML = `
+      <form>
+        <label>Full name <input name="name"></label>
+        <label>Email <input type="email" name="email"></label>
+        <label>LinkedIn profile <input name="linkedin"></label>
+        <label>Notice period <input name="notice"></label>
+      </form>
+    `;
+    expect(looksLikeJobApplication('https://docs.google.com/forms/d/e/abc/viewform')).toBe(true);
+    expect(looksLikeJobApplication('https://forms.gle/xyz')).toBe(true);
+  });
+
+  it('does not auto-fill a plain Google Form', () => {
+    document.body.innerHTML = `
+      <form>
+        <label>Name <input name="name"></label>
+        <label>Email <input type="email" name="email"></label>
+        <label>Favourite colour <input name="colour"></label>
+      </form>
+    `;
+    expect(looksLikeJobApplication('https://docs.google.com/forms/d/e/abc/viewform')).toBe(false);
+  });
+
   it('does not touch a generic contact form', () => {
     document.body.innerHTML = `
       <form>

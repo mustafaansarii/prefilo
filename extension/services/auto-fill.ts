@@ -1,6 +1,8 @@
 import { detectFields, readPageText } from './form-detector';
 
 const APPLY_PATH = /\/(?:apply|application|applications)(?:\/|$|\?|#)/i;
+/** Google Forms: the URL says nothing about jobs, so the form's own fields decide. */
+const GOOGLE_FORM = /^(?:docs\.google\.com\/forms\/|forms\.gle\/|forms\.office\.com\/)/i;
 const JOB_URL = /(?:^|[/?#._-])(?:job|jobs|career|careers|position|positions|opening|openings|vacancy|vacancies|recruit|recruitment)(?:[/?#._-]|$)/i;
 const JOB_PAGE = /\b(?:job application|application form|apply (?:for|to|now)|submit (?:your |an )?application|candidate (?:profile|application)|resume|curriculum vitae|cover letter|work experience|employment history)\b/i;
 const JOB_FIELD = /\b(?:resume|cv|curriculum vitae|cover letter|work experience|employment history|current (?:company|employer)|job title|education|school|university|linkedin|portfolio|notice period|salary|authori[sz]ed to work|work authorization|sponsorship)\b/i;
@@ -15,7 +17,8 @@ export function looksLikeJobApplication(url?: string, root: ParentNode = documen
   if (typeof document === 'undefined') return false;
   const href = url ?? (typeof location !== 'undefined' ? location.href : '');
   const applyUrl = APPLY_PATH.test(href);
-  const jobUrl = applyUrl || JOB_URL.test(href);
+  const googleForm = GOOGLE_FORM.test(href.replace(/^https?:\/\//, ''));
+  const jobUrl = applyUrl || JOB_URL.test(href) || googleForm;
   const jobPage = JOB_PAGE.test(`${document.title} ${readPageText(20_000)}`);
 
   // Cheap gate first: do not scan every form on every page the user visits.
