@@ -14,6 +14,14 @@ Open an [issue](https://github.com/mustafaansarii/prefilo/issues) and include:
 
 The debug JSON contains the values that were filled. Remove anything personal before you post it.
 
+## Pick an issue
+
+Browse the [open issues](https://github.com/mustafaansarii/prefilo/issues). Issues labelled `good first issue` are
+small and well described.
+
+To take one, comment `/assign` on it. A bot assigns the issue to you, so others can see it is taken. Comment
+`/unassign` if you can no longer work on it. If an issue is already assigned, ask in a comment before starting.
+
 ## Set up
 
 You need Node.js 22 or newer, npm and Google Chrome.
@@ -37,7 +45,8 @@ python3 -m http.server 8000 --directory docs
 
 ## Send a change
 
-1. Fork the repository and create a branch from `main`.
+1. Fork the repository and create a branch from `main` in your fork. You cannot push branches to this repository
+   directly, and you do not need to.
 2. Make the change. Keep it focused: one fix or feature per pull request.
 3. Add or update a test (see below).
 4. Run the checks:
@@ -48,7 +57,11 @@ python3 -m http.server 8000 --directory docs
 5. Push to your fork and open a pull request against `main`. Say what the change does and how you tested it. For a
    site-specific fix, name the site.
 
-CI runs the same checks on every pull request. A maintainer reviews and merges.
+CI runs the same checks on every pull request. For a first-time contributor, the maintainer has to approve the CI run
+before it starts.
+
+Only the maintainer ([@mustafaansarii](https://github.com/mustafaansarii)) reviews, approves and merges pull requests.
+Nobody else can push to `main`. Expect review comments; push more commits to the same branch to address them.
 
 ## Using an AI coding agent
 

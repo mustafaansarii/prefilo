@@ -1,0 +1,50 @@
+name: Self-assign issues
+
+# Lets anyone claim an issue by commenting "/assign" on it, and release it with
+# "/unassign". GitHub itself only lets people with write access assign issues.
+on:
+  issue_comment:
+    types: [created]
+
+permissions:
+  issues: write
+
+jobs:
+  assign:
+    if: ${{ !github.event.issue.pull_request && startsWith(github.event.comment.body, '/') }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Handle the command
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          ISSUE: ${{ github.event.issue.number }}
+          STATE: ${{ github.event.issue.state }}
+          COMMENT_ID: ${{ github.event.comment.id }}
+          COMMENTER: ${{ github.event.comment.user.login }}
+          # Passed through the environment, never pasted into the script: comments are untrusted text.
+          BODY: ${{ github.event.comment.body }}
+          ASSIGNEES: ${{ join(github.event.issue.assignees.*.login, ' ') }}
+        run: |
+          command="$(printf '%s' "$BODY" | tr -d '\r' | head -n 1 | xargs)"
+          react() { gh api "repos/$REPO/issues/comments/$COMMENT_ID/reactions" -f content="$1" --silent; }
+
+          case "$command" in
+            /assign)
+              if [ "$STATE" != "open" ]; then
+                gh issue comment "$ISSUE" -R "$REPO" -b "@$COMMENTER this issue is closed, so it cannot be assigned."
+              elif [ -n "$ASSIGNEES" ] && ! printf ' %s ' "$ASSIGNEES" | grep -q " $COMMENTER "; then
+                gh issue comment "$ISSUE" -R "$REPO" -b "@$COMMENTER this issue is already assigned to @${ASSIGNEES// /, @}. Ask in a comment if you would like to help with it."
+              else
+                gh issue edit "$ISSUE" -R "$REPO" --add-assignee "$COMMENTER"
+                react "+1"
+              fi
+              ;;
+            /unassign)
+              gh issue edit "$ISSUE" -R "$REPO" --remove-assignee "$COMMENTER"
+              react "+1"
+              ;;
+            *)
+              echo "Not a command for this workflow."
+              ;;
+          esac
