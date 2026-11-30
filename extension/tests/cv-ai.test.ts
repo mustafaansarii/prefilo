@@ -14,7 +14,7 @@ const settings: Settings = {
   aiApiKey: 'gsk_test',
   aiParseCv: true,
   aiInstructions: '',
-  autoFill: true, autoFillBlockedSites: [], checkForUpdates: false, updateInfo: null,
+  autoFill: true, aiProviderId: 'custom', aiSavedKeys: {}, aiSavedModels: {}, aiCustomEndpoint: '', autoFillBlockedSites: [], checkForUpdates: false, updateInfo: null,
   manualSubmissionOnly: true,
 };
 

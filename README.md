@@ -54,7 +54,7 @@
 - **Review report:** lists filled, uncertain and missing fields before you submit.
 - **Per-site switch:** turn auto-fill off for one site, or everywhere, from the toolbar popup.
 - **Application tracker:** mark each application as applied, interview, offer or rejected, add notes, and export a CSV.
-- **Optional AI:** connect any OpenAI-compatible endpoint (free Groq preset included) for questions the profile cannot answer. Estimated answers are outlined amber.
+- **Optional AI with your own key:** Groq, Google Gemini, OpenAI, Anthropic Claude, OpenCode, OpenRouter or any compatible endpoint answers questions the profile cannot. Estimated answers are outlined amber.
 - **Cover letter drafts:** with AI on, draft a letter for any saved application from your profile and its job description.
 
 | Autofill with verified fields | Application tracker |
@@ -86,20 +86,30 @@ Auto-fill can be turned off everywhere, or for a single site, from the popup.
 
 ## Optional AI setup
 
-AI is off by default and needs an API key from a provider. Groq has a free tier and is the built-in preset.
+AI is off by default and uses your own API key. Pick any of these providers in Dashboard → **AI settings**:
 
-### Get a Groq API key
+| Provider | Where to get an API key | Starting model |
+|---|---|---|
+| Groq | <https://console.groq.com/keys> (free tier, no card) | `openai/gpt-oss-20b` |
+| Google Gemini | <https://aistudio.google.com/apikey> | `gemini-3.5-flash-lite` |
+| OpenAI | <https://platform.openai.com/api-keys> | `gpt-6-luna` |
+| Anthropic Claude | <https://platform.claude.com/settings/keys> | `claude-haiku-5-5` |
+| OpenCode | <https://opencode.ai/console> (paid models only) | `deepseek-v4.1-flash` |
+| OpenRouter | <https://openrouter.ai/keys> | `openai/gpt-6-luna` |
+| Custom | Any OpenAI-compatible URL, or an Anthropic-style URL ending in `/messages` | your choice |
 
-1. Open <https://console.groq.com/keys> and sign up or log in. No credit card is needed for the free tier.
-2. Click **Create API Key**, give it a name, and copy the key. It starts with `gsk_` and is shown only once.
-3. In the extension, open Dashboard → **AI settings** and click **Use Groq free (recommended)**.
-4. Paste the key into **API key** and turn on **Let AI fill unanswered fields**.
+### Connect a provider
 
-Any other OpenAI-compatible provider works too: enter its endpoint, model and key in the same place.
+1. Create an API key on the provider's page. Copy it when it is shown; most providers show it only once.
+2. In the extension, open Dashboard → **AI settings** and select the provider.
+3. Paste the key and click **Test connection**.
+4. Turn on **Let AI fill unanswered fields**.
+
+Each provider keeps its own key and model, so you can add several and switch between them. Model names change over time: **Load models** fetches the current list from the provider. A ChatGPT or Claude subscription is not an API key; OpenAI and Anthropic bill API use separately.
 
 ### What AI sends
 
-Requests go directly from your browser to that endpoint. They can include your profile, remembered answers, application history and text from the current page. CV text is sent only if you opt in. The key is stored only in your browser.
+Requests go directly from your browser to the provider you selected. They can include your profile, remembered answers, application history and text from the current page. CV text is sent only if you opt in. Keys are stored only in your browser.
 
 ## Privacy and permissions
 

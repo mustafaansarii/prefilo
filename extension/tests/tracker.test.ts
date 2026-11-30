@@ -12,7 +12,7 @@ import type { ApplicationRecord, Settings } from '../types/profile';
 const settings: Settings = {
   key: 'main', selectedResumeId: null, aiEnabled: true, aiProvider: 'openai-compatible',
   aiEndpoint: 'https://example.test/v1/chat/completions', aiModel: 'm', aiApiKey: 'k',
-  aiParseCv: false, aiInstructions: '', autoFill: true, autoFillBlockedSites: [], checkForUpdates: false,
+  aiParseCv: false, aiInstructions: '', autoFill: true, aiProviderId: 'custom', aiSavedKeys: {}, aiSavedModels: {}, aiCustomEndpoint: '', autoFillBlockedSites: [], checkForUpdates: false,
   updateInfo: null, manualSubmissionOnly: true,
 };
 

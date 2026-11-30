@@ -3,6 +3,7 @@ import { GROQ_ENDPOINT, GROQ_MODEL } from '../services/ai';
 import { normalizeQuestion } from '../services/answer-history';
 import { applyApplicationPatch, buildApplicationRecord } from '../services/application-history';
 import { applyPolicy, loadPolicy } from '../services/policy';
+import { CUSTOM_PROVIDER, providerForEndpoint } from '../services/providers';
 import type { FillReport } from '../types/form';
 import {
   PROFILE_VERSION,
@@ -63,6 +64,10 @@ export function defaultSettings(): Settings {
     aiEndpoint: GROQ_ENDPOINT,
     aiModel: GROQ_MODEL,
     aiApiKey: '',
+    aiProviderId: 'groq',
+    aiSavedKeys: {},
+    aiSavedModels: {},
+    aiCustomEndpoint: '',
     aiParseCv: false,
     aiInstructions: '',
     autoFill: true,
@@ -152,7 +157,17 @@ export async function deleteResume(id: string): Promise<void> {
 async function storedSettings(): Promise<Settings> {
   const stored = await (await db()).get('settings', MAIN_KEY);
   const merged = { ...defaultSettings(), ...stored };
-  return { ...merged, autoFillBlockedSites: Array.isArray(merged.autoFillBlockedSites) ? merged.autoFillBlockedSites : [] };
+  // Settings saved before provider presets existed only have an endpoint.
+  const legacy = stored && stored.aiProviderId === undefined;
+  const aiProviderId = legacy ? providerForEndpoint(merged.aiEndpoint) : merged.aiProviderId;
+  return {
+    ...merged,
+    aiProviderId,
+    aiCustomEndpoint: legacy && aiProviderId === CUSTOM_PROVIDER ? merged.aiEndpoint : merged.aiCustomEndpoint,
+    aiSavedKeys: merged.aiSavedKeys && typeof merged.aiSavedKeys === 'object' ? merged.aiSavedKeys : {},
+    aiSavedModels: merged.aiSavedModels && typeof merged.aiSavedModels === 'object' ? merged.aiSavedModels : {},
+    autoFillBlockedSites: Array.isArray(merged.autoFillBlockedSites) ? merged.autoFillBlockedSites : [],
+  };
 }
 
 /** Effective settings: user choices narrowed by managed (enterprise) policy. */

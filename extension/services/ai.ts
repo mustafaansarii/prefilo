@@ -1,5 +1,6 @@
 import type { AiAnswersResponse, AiField, JobContext } from '../types/form';
 import { AI_CONTEXT_CHARS, buildAiFacts, customInstructionBlock, decisionRules } from './ai-context';
+import { sendChat, type ChatBody } from './ai-transport';
 import { pickAiOption } from './field-matcher';
 import { isNeverAi } from './sensitive';
 import { GROUP_SEPARATOR } from './checkbox-group';
@@ -201,24 +202,18 @@ export async function fetchWithCompactRetry(
   signal: AbortSignal,
   buildBody: (compact: boolean, relaxed?: boolean) => unknown,
 ): Promise<{ response: Response; compacted: boolean; relaxed: boolean }> {
-  const options = (compact: boolean, relaxed: boolean): RequestInit => ({
-    method: 'POST',
-    signal,
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${apiKey}`,
-    },
-    body: JSON.stringify(buildBody(compact, relaxed)),
-  });
+  // sendChat adapts the request to the provider and returns an OpenAI-shaped reply.
+  const send = (compact: boolean, relaxed: boolean) =>
+    sendChat(endpoint, apiKey, signal, buildBody(compact, relaxed) as ChatBody);
 
-  let first = await fetch(endpoint, options(false, false));
+  let first = await send(false, false);
   if (first.status === 429) {
     // One bounded retry honouring Retry-After; never loop on a rate limit.
     const delay = retryAfterMs(first.headers.get('retry-after'));
     if (delay !== null) {
       await first.text().catch(() => '');
       await new Promise((resolve) => setTimeout(resolve, delay));
-      first = await fetch(endpoint, options(false, false));
+      first = await send(false, false);
     }
   }
   if (first.ok || (first.status !== 413 && first.status !== 400)) {
@@ -228,11 +223,11 @@ export async function fetchWithCompactRetry(
   // Consume the rejected body so the connection can be reused by the retry.
   await first.text().catch(() => '');
   if (first.status === 413) {
-    const compact = await fetch(endpoint, options(true, false));
+    const compact = await send(true, false);
     return { response: compact, compacted: true, relaxed: false };
   }
   if (first.status === 400) {
-    const relaxed = await fetch(endpoint, options(false, true));
+    const relaxed = await send(false, true);
     return { response: relaxed, compacted: false, relaxed: true };
   }
   return { response: first, compacted: false, relaxed: false };
@@ -274,7 +269,8 @@ export function completionEndpoint(value: string): string | null {
     const input = value.trim() || GROQ_ENDPOINT;
     const url = new URL(input);
     if (url.protocol !== 'https:' && !(url.protocol === 'http:' && url.hostname === 'localhost')) return null;
-    if (url.pathname.endsWith('/chat/completions')) return url.toString();
+    // A full request URL is used as written: Chat Completions, or Anthropic-style Messages.
+    if (/\/(?:chat\/completions|messages)\/?$/.test(url.pathname)) return url.toString();
     const base = url.toString().endsWith('/') ? url.toString() : `${url.toString()}/`;
     return new URL('chat/completions', base).toString();
   } catch {

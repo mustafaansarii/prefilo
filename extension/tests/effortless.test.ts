@@ -7,7 +7,7 @@ import type { Settings } from '../types/profile';
 const settings: Settings = {
   key: 'main', selectedResumeId: null, aiEnabled: true, aiProvider: 'openai-compatible',
   aiEndpoint: 'https://example.test/v1/chat/completions', aiModel: 'm', aiApiKey: 'k',
-  aiParseCv: false, aiInstructions: '', autoFill: true, autoFillBlockedSites: [], checkForUpdates: false, updateInfo: null, manualSubmissionOnly: true,
+  aiParseCv: false, aiInstructions: '', autoFill: true, aiProviderId: 'custom', aiSavedKeys: {}, aiSavedModels: {}, aiCustomEndpoint: '', autoFillBlockedSites: [], checkForUpdates: false, updateInfo: null, manualSubmissionOnly: true,
 };
 const reply = (content: unknown) => ({ ok: true, status: 200, json: async () => ({ choices: [{ message: { content: JSON.stringify(content) } }] }) });
 

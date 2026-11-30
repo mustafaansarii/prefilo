@@ -33,6 +33,8 @@ the popup or the dashboard, also run `npm run test:e2e`.
 | `extension/services/auto-fill.ts` | Page watcher that decides when to auto-fill |
 | `extension/services/sensitive.ts` | The never-fill and never-send-to-AI lists |
 | `extension/services/ai.ts`, `ai-context.ts`, `chat.ts`, `cv-ai.ts`, `cover-letter.ts` | Optional AI calls |
+| `extension/services/ai-transport.ts` | The only code that calls an AI provider; adapts requests per provider |
+| `extension/services/providers.ts` | Provider presets (endpoint, starting model, key page) |
 | `extension/services/tab-bridge.ts` | Runs a fill across every frame of a tab |
 | `extension/storage/db.ts` | IndexedDB: profile, CV, settings, answers, applications |
 | `extension/components/` | React UI for the dashboard |

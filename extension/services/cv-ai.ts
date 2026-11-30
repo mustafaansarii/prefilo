@@ -1,4 +1,5 @@
 import { completionEndpoint, errorDetail, extractJsonObject } from './ai';
+import { sendChat, type ChatBody } from './ai-transport';
 import {
   emptyProfile, newId, type Education, type Experience, type ParseWarning,
   type Profile, type Project, type Settings,
@@ -125,12 +126,7 @@ export async function extractProfileWithAi(text: string, base: Profile, settings
     let response: Response | undefined;
     let detail = '';
     for (const mode of modes) {
-      response = await fetch(endpoint, {
-        method: 'POST',
-        signal: controller.signal,
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${settings.aiApiKey}` },
-        body: JSON.stringify(makeBody(mode)),
-      });
+      response = await sendChat(endpoint, settings.aiApiKey, controller.signal, makeBody(mode) as ChatBody);
       if (response.ok) break;
       detail = await errorDetail(response);
       // Rate limits and server errors will not be fixed by a different schema.

@@ -106,11 +106,19 @@ export interface Settings {
   selectedResumeId: string | null;
   /** AI is opt-in for custom application questions and the assistant. */
   aiEnabled: boolean;
+  /** 'openai-compatible' means "configured": the wire format is chosen from the endpoint. */
   aiProvider: 'none' | 'openai-compatible';
   aiEndpoint: string;
   aiModel: string;
   /** Stored only in this browser profile; sent directly to the configured endpoint. */
   aiApiKey: string;
+  /** Preset in use (see services/providers.ts); 'custom' for a hand-entered endpoint. */
+  aiProviderId: string;
+  /** Keys and models of the providers not in use, kept so switching back restores them. */
+  aiSavedKeys: Record<string, string>;
+  aiSavedModels: Record<string, string>;
+  /** Endpoint typed for the custom provider, kept while a preset is selected. */
+  aiCustomEndpoint: string;
   /** Separate opt-in: CV text is a larger disclosure than a profile, so it needs its own switch. */
   aiParseCv: boolean;
   /** User-written guidance for ordinary fields. It cannot relax the safety rules. */

@@ -15,13 +15,17 @@ Everything is stored **only in your browser** (IndexedDB in your browser profile
 There is **no developer server, account, analytics, telemetry, advertising or tracking**. The developer never receives your data.
 
 ## When data leaves your browser
-Only when **you turn on the optional AI feature** and configure an AI provider (for example Groq). The extension then
+Only when **you turn on the optional AI feature** and configure an AI provider (Groq, Google Gemini, OpenAI, Anthropic,
+OpenCode, OpenRouter or another endpoint you enter). The extension then
 sends requests **directly from your browser to the endpoint you configured**. A request can contain:
 - your profile, remembered answers and previous application history
 - the current job title, company and description, and visible text from the current application page
 - your CV text, only if you enabled "AI CV parsing" or clicked "Fix profile with AI PDF"
 - your custom AI instructions
 - for a cover letter draft, which you start with a button: your name, headline, summary, skills, experience, education and projects, plus that job's title, company and description
+
+The **Test connection** and **Load models** buttons in AI settings also contact that provider: the first sends one short
+message with none of your data, the second asks for its model list.
 
 That provider's own privacy policy and terms apply to those requests. With AI off (the default), nothing about you is transmitted.
 

@@ -26,10 +26,40 @@ function findChrome() {
 
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css' };
 
-/** Serves docs/ at / and e2e/fixtures/ at /fixtures/ on an OS-chosen port. */
+/** Requests received by the mock AI provider, newest last. */
+const aiRequests = [];
+
+/**
+ * A stand-in AI provider that speaks both wire formats. It answers every
+ * field in the prompt, so the test never needs a real key or network access.
+ */
+function mockAi(request, response, style) {
+  let raw = '';
+  request.on('data', (chunk) => { raw += chunk; });
+  request.on('end', () => {
+    const body = JSON.parse(raw);
+    const prompt = body.messages.map((message) => message.content).join('\n');
+    const start = prompt.lastIndexOf('FIELDS:\n');
+    const end = prompt.lastIndexOf('\n\nJSON:');
+    const fields = start >= 0 && end > start ? JSON.parse(prompt.slice(start + 8, end)) : [];
+    aiRequests.push({ style, headers: request.headers, body, fields });
+    const answers = Object.fromEntries(fields.map((field) => [
+      field.id, field.options.length ? field.options[0].value : `Mock answer (${style})`,
+    ]));
+    const text = fields.length ? JSON.stringify({ ...answers, _estimated: [] }) : 'OK';
+    const payload = style === 'anthropic'
+      ? { type: 'message', role: 'assistant', content: [{ type: 'text', text }], stop_reason: 'end_turn' }
+      : { choices: [{ message: { role: 'assistant', content: text } }] };
+    response.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(payload));
+  });
+}
+
+/** Serves docs/ at /, e2e/fixtures/ at /fixtures/ and the mock AI at /mock/ on an OS-chosen port. */
 function startServer() {
   const server = createServer((request, response) => {
     const path = decodeURIComponent(new URL(request.url, 'http://x').pathname);
+    if (request.method === 'POST' && path === '/mock/openai/v1/chat/completions') return mockAi(request, response, 'openai');
+    if (request.method === 'POST' && path === '/mock/anthropic/v1/messages') return mockAi(request, response, 'anthropic');
     const [root, relative] = path.startsWith('/fixtures/') ? [FIXTURES, path.slice('/fixtures'.length)] : [DOCS, path];
     const file = normalize(join(root, relative));
     if (!file.startsWith(root) || !existsSync(file) || !statSync(file).isFile()) {
@@ -126,6 +156,28 @@ const putSettings = (patch) => `new Promise((resolve, reject) => {
   };
 })`;
 
+/** Runs inside the dashboard page: empties stores so an earlier answer is not reused. */
+const clearStores = (names) => `new Promise((resolve, reject) => {
+  const open = indexedDB.open('job-application-assistant');
+  open.onerror = () => reject(open.error);
+  open.onsuccess = () => {
+    const tx = open.result.transaction(${JSON.stringify(names)}, 'readwrite');
+    for (const name of ${JSON.stringify(names)}) tx.objectStore(name).clear();
+    tx.oncomplete = () => resolve(true);
+    tx.onerror = () => reject(tx.error);
+  };
+})`;
+
+const countStore = (name) => `new Promise((resolve, reject) => {
+  const open = indexedDB.open('job-application-assistant');
+  open.onerror = () => reject(open.error);
+  open.onsuccess = () => {
+    const count = open.result.transaction(${JSON.stringify(name)}).objectStore(${JSON.stringify(name)}).count();
+    count.onsuccess = () => resolve(count.result);
+    count.onerror = () => reject(count.error);
+  };
+})`;
+
 async function main() {
   const chromePath = findChrome();
   if (!chromePath) throw new Error('Chrome was not found. Set CHROME_BIN to its path.');
@@ -215,6 +267,30 @@ async function main() {
     check('does not auto-fill a site the user switched off', await blocked.evaluate(VALUE('#name')) === '');
     const allowed = await browser.open(`${site}/test-form.html`);
     check('still auto-fills other sites', await allowed.until(VALUE('#name')) === 'Alex Morgan');
+
+    console.log('AI providers (mock server)');
+    const ai = { aiEnabled: true, aiProvider: 'openai-compatible', aiProviderId: 'custom', aiModel: 'mock-model', aiApiKey: 'test-key' };
+    await tracker.evaluate(clearStores(['answers', 'applications']));
+    await tracker.evaluate(putSettings({ ...ai, aiEndpoint: `${site}/mock/openai/v1/chat/completions` }));
+    const openAiForm = await browser.open(`${site}/test-form.html`);
+    const openAiAnswer = await openAiForm.until(`document.querySelector('#why').value`, 40_000);
+    check('fills an open question through an OpenAI-style endpoint', openAiAnswer === 'Mock answer (openai)', `Answer was "${openAiAnswer}"`);
+    const openAiRequest = aiRequests.find((request) => request.style === 'openai');
+    check('sends the key as a bearer token', openAiRequest?.headers.authorization === 'Bearer test-key');
+    const sentLabels = aiRequests.flatMap((request) => request.fields.map((field) => `${field.kind} ${field.label}`));
+    check('never sends consent checkboxes or file uploads to AI', sentLabels.length > 0 && !sentLabels.some((label) => /terms|^file /i.test(label)), sentLabels.join(' | '));
+
+    // The first run's answers are saved when its fill finishes; clear them so the second run must ask again.
+    await tracker.until(`${countStore('applications')}.then((count) => count > 0)`, 60_000);
+    await openAiForm.close();
+    await tracker.evaluate(clearStores(['answers', 'applications']));
+    await tracker.evaluate(putSettings({ ...ai, aiEndpoint: `${site}/mock/anthropic/v1/messages` }));
+    const claudeForm = await browser.open(`${site}/test-form.html`);
+    const claudeAnswer = await claudeForm.until(`document.querySelector('#why').value`, 40_000);
+    check('fills an open question through an Anthropic-style endpoint', claudeAnswer === 'Mock answer (anthropic)', `Answer was "${claudeAnswer}"`);
+    const claudeRequest = aiRequests.find((request) => request.style === 'anthropic');
+    check('sends Anthropic-style requests in the Messages format', Boolean(claudeRequest)
+      && 'anthropic-version' in claudeRequest.headers && claudeRequest.body.max_tokens >= 4096 && !('temperature' in claudeRequest.body));
   } finally {
     browser.chrome.kill();
     server.close();

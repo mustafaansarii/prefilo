@@ -2,7 +2,8 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   ArrowRight, BadgeCheck, Download, ExternalLink, FileText, History, LoaderCircle, LockKeyhole, RefreshCw, RotateCcw, ShieldCheck, Sparkles, Upload, UserRound, X, Zap,
 } from 'lucide-react';
-import { Badge, Button, Card, EmptyState, TextAreaField, TextField, Toast, Toggle } from './ui';
+import { Badge, Button, Card, EmptyState, TextAreaField, Toast, Toggle } from './ui';
+import { AiProviderSettings } from './AiProviderSettings';
 import { ApplicationTracker } from './ApplicationTracker';
 import { ProfileEditor } from './ProfileEditor';
 import { ResumeManager } from './ResumeManager';
@@ -12,7 +13,6 @@ import {
   updateResumeParsed, updateSettings,
 } from '../storage/db';
 import { seedProfile } from '../data/seed-profile';
-import { GROQ_ENDPOINT, GROQ_MODEL } from '../services/ai';
 import { extractProfileWithAi } from '../services/cv-ai';
 import { describePolicy, loadPolicy } from '../services/policy';
 import { requestAiDataConsent } from '../services/browser-compat';
@@ -400,55 +400,8 @@ export function Dashboard() {
                   Your API key is saved, but AI is OFF. Enable the toggle above to use it.
                 </p>
               )}
-              {(settings!.aiEnabled && !settings!.aiApiKey) && (
-                <p className="mt-2 text-[11px] text-amber-700">
-                  AI is on, but no API key is saved. Paste a Groq key below.
-                </p>
-              )}
 
-              <div className="mt-5 flex flex-wrap items-center gap-2">
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => void patchSettings({
-                    aiEndpoint: GROQ_ENDPOINT,
-                    aiModel: GROQ_MODEL,
-                    aiProvider: 'openai-compatible',
-                  })}
-                >
-                  Use Groq free (recommended)
-                </Button>
-                <span className="text-[11px] text-slate-500">
-                  Fast free tier, no card required.{' '}
-                  <a href="https://console.groq.com/keys" target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-semibold text-brand-700 hover:underline">
-                    Get a free key at console.groq.com/keys <ExternalLink size={11} />
-                  </a>
-                </span>
-              </div>
-
-              <div className="mt-5 grid gap-4 sm:grid-cols-2">
-                <TextField
-                  label="AI endpoint (OpenAI-compatible)"
-                  value={settings!.aiEndpoint}
-                  placeholder={GROQ_ENDPOINT}
-                  onChange={(event) => void patchSettings({ aiEndpoint: event.target.value, aiProvider: 'openai-compatible' })}
-                />
-                <TextField
-                  label="Model"
-                  value={settings!.aiModel}
-                  placeholder={GROQ_MODEL}
-                  onChange={(event) => void patchSettings({ aiModel: event.target.value, aiProvider: 'openai-compatible' })}
-                />
-                <TextField
-                  label="API key"
-                  type="password"
-                  value={settings!.aiApiKey}
-                  placeholder="gsk_..."
-                  hint="Groq key from console.groq.com/keys. Stored only in this browser and sent directly to the endpoint above."
-                  className="sm:col-span-2"
-                  onChange={(event) => void patchSettings({ aiApiKey: event.target.value, aiProvider: 'openai-compatible' })}
-                />
-              </div>
+              <AiProviderSettings settings={settings!} onPatch={patchSettings} />
 
               <div className="mt-5">
                 <TextAreaField
