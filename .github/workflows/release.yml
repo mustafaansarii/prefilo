@@ -77,11 +77,9 @@ jobs:
           cache-dependency-path: extension/package-lock.json
       - if: env.HAS_EDGE == 'true'
         run: npm ci
+      # Build the Edge package from the same tagged commit instead of passing it between jobs.
       - if: env.HAS_EDGE == 'true'
-        uses: actions/download-artifact@v4
-        with:
-          name: store-packages
-          path: extension/.output
+        run: npx wxt zip -b edge
       # Microsoft refuses a new upload while the previous version is still in review.
       # That fails this job only; the GitHub release is already published.
       - name: Submit to Microsoft Edge Add-ons
