@@ -132,7 +132,7 @@ More docs: [publishing a release](docs/PUBLISHING.md) · [enterprise policy](doc
 
 ## Contributing
 
-Bug reports and pull requests are welcome. For a form that does not fill correctly, open an [issue](https://github.com/mustafaansarii/prefilo/issues) with the site and the **Copy debug JSON** output.
+Bug reports and pull requests are welcome. See [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md) for how to report a form that fills wrongly, set up the project and send a change.
 
 ## License
 
