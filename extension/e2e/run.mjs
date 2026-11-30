@@ -127,7 +127,12 @@ function launch(chromePath, profileDir) {
       }
       return value;
     };
-    return { evaluate, until, close: () => send('Target.closeTarget', { targetId }) };
+    return {
+      evaluate,
+      until,
+      reload: () => send('Page.reload', {}, sessionId),
+      close: () => send('Target.closeTarget', { targetId }),
+    };
   }
 
   return { chrome, send, open };
@@ -196,7 +201,13 @@ async function main() {
 
     console.log('Dashboard');
     const dashboard = await browser.open(`${dashboardUrl}#profile`);
-    const seeded = await dashboard.until(`[...document.querySelectorAll('input')].some((input) => input.value === 'Alex Morgan')`);
+    // The dashboard reads the profile once when it opens. Right after install it can
+    // open before the background worker has seeded the profile, so look again after a reload.
+    let seeded = false;
+    for (let attempt = 0; attempt < 6 && !seeded; attempt += 1) {
+      if (attempt) await dashboard.reload();
+      seeded = Boolean(await dashboard.until(`[...document.querySelectorAll('input')].some((input) => input.value === 'Alex Morgan')`, 4000));
+    }
     check('seeds the fictional demo profile on install', Boolean(seeded));
 
     console.log('Single-page form');
