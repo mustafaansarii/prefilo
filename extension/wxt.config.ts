@@ -13,7 +13,7 @@ export default defineConfig({
   manifest: ({ browser }) => ({
     name: 'Job Application Assistant',
     description: 'Local-first AI job application autofill: CV parsing, smart form filling, and you always submit manually.',
-    homepage_url: 'https://github.com/mustafaansari12/job_application_assistant',
+    homepage_url: 'https://github.com/mustafaansarii/job_application_assistant',
     icons: {
       16: 'icons/icon-16.png',
       32: 'icons/icon-32.png',
@@ -43,7 +43,7 @@ export default defineConfig({
           browser_specific_settings: {
             gecko: {
               // Must stay stable forever once published on AMO.
-              id: 'job-application-assistant@mustafaansari12.github.io',
+              id: 'job-application-assistant@mustafaansarii.github.io',
               strict_min_version: '128.0',
               // Nothing leaves the browser unless the user enables optional AI.
               data_collection_permissions: {

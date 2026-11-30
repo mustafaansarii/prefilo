@@ -96,7 +96,7 @@ jobs:
           npx wxt submit $( [ "$DRY_RUN" = "true" ] && echo --dry-run )
           --firefox-zip .output/*-firefox.zip
           --firefox-sources-zip .output/*-sources.zip
-          --firefox-extension-id "job-application-assistant@mustafaansari12.github.io"
+          --firefox-extension-id "job-application-assistant@mustafaansarii.github.io"
           --firefox-jwt-issuer "${{ secrets.FIREFOX_JWT_ISSUER }}"
           --firefox-jwt-secret "${{ secrets.FIREFOX_JWT_SECRET }}"
       - name: Chrome Web Store (one-time US$5 account)

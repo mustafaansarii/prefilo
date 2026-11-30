@@ -44,4 +44,4 @@ Dashboard → **Privacy** lets you export, import or delete all data. Uninstalli
 Organizations can further restrict the extension with managed browser policy (see docs/ENTERPRISE.md).
 
 ## Contact
-Open an issue at https://github.com/mustafaansari12/job_application_assistant/issues
+Open an issue at https://github.com/mustafaansarii/job_application_assistant/issues

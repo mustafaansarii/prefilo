@@ -45,7 +45,7 @@ AI is opt-in and user-configured. When enabled, it may decide ordinary applicati
 | Microsoft Edge | Edge Add-ons _(link added once the listing is approved)_ |
 | Firefox | Firefox Add-ons _(link added once approved)_ |
 | Opera | Opera Add-ons _(link added once approved)_ |
-| Chrome, Brave, Vivaldi, Arc | [Latest GitHub release](https://github.com/mustafaansari12/job_application_assistant/releases/latest) → manual install ([guide](docs/INSTALL.md)) |
+| Chrome, Brave, Vivaldi, Arc | [Latest GitHub release](https://github.com/mustafaansarii/job_application_assistant/releases/latest) → manual install ([guide](docs/INSTALL.md)) |
 
 Maintainers: see [docs/PUBLISHING.md](docs/PUBLISHING.md) for store submission and the automated release pipeline.
 
@@ -54,7 +54,7 @@ Maintainers: see [docs/PUBLISHING.md](docs/PUBLISHING.md) for store submission a
 Requirements: Node.js 22+, npm and a Chromium browser or Firefox.
 
 ```bash
-git clone https://github.com/mustafaansari12/job_application_assistant.git
+git clone https://github.com/mustafaansarii/job_application_assistant.git
 cd job_application_assistant/extension
 npm install        # also runs "wxt prepare"
 npm run build      # Chrome; also build:edge, build:opera, build:firefox
@@ -160,12 +160,16 @@ extension/
 ├── entrypoints/        # background worker, content script, popup, options dashboard
 ├── components/         # React dashboard and review UI
 ├── data/               # fictional demo profile
-├── services/           # CV parsing, form detection, matching, autofill, AI, chat, toast
+├── services/           # CV parsing, form detection, matching, autofill, AI, chat, toast, enterprise policy
 ├── storage/db.ts       # IndexedDB profile, CV, settings, answers and applications
 ├── types/              # shared data models
 ├── tests/              # Vitest unit tests
 └── wxt.config.ts       # WXT + MV3 manifest configuration
+docs/                   # install, publishing and enterprise guides
 docs/test-form.html     # local generic form for manual testing
+docs/test-wizard.html   # local multi-step form for manual testing
+.github/workflows/      # CI and store release pipelines
+PRIVACY.md              # privacy policy linked from store listings
 ```
 
 ## Known limitations

@@ -28,8 +28,8 @@ The release workflow fails if the tag and `package.json` version differ.
 > • Local-first: no account, no server, no tracking. You review and submit every application yourself.
 > • Never fills passwords, CAPTCHAs, signatures, payment or identity fields, and never ticks consent boxes.
 
-**Privacy policy URL:** `https://github.com/mustafaansari12/job_application_assistant/blob/main/PRIVACY.md`
-**Support URL:** `https://github.com/mustafaansari12/job_application_assistant/issues`
+**Privacy policy URL:** `https://github.com/mustafaansarii/job_application_assistant/blob/main/PRIVACY.md`
+**Support URL:** `https://github.com/mustafaansarii/job_application_assistant/issues`
 **Screenshots:** 1280×800 PNGs of the Dashboard, a filled form with outlines, and the popup review report (Chrome/Edge accept 1280×800 or 640×400).
 
 ## Permission justifications (Chrome & Edge ask for these)
@@ -54,7 +54,7 @@ The release workflow fails if the tag and `package.json` version differ.
 1. Sign in at addons.mozilla.org/developers → **Submit a New Add-on** → "On this site" (listed).
 2. Upload `*-firefox.zip`. When asked about source code, answer **Yes** and upload `*-sources.zip`.
    Build instructions for reviewers: `cd extension && npm ci && npx wxt zip -b firefox --mv3` (Node 22).
-3. The add-on ID `job-application-assistant@mustafaansari12.github.io` is set in `wxt.config.ts`. **Never change it** after the first upload.
+3. The add-on ID `job-application-assistant@mustafaansarii.github.io` is set in `wxt.config.ts`. **Never change it** after the first upload.
 4. The manifest declares `data_collection_permissions` (required: none; optional: personallyIdentifyingInfo, websiteContent), which AMO has required for new add-ons since Nov 3, 2025.
 5. Automate updates: AMO → Tools → Manage API Keys → add secrets `FIREFOX_JWT_ISSUER`, `FIREFOX_JWT_SECRET`.
 
