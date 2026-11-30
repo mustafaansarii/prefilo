@@ -262,6 +262,16 @@ async function main() {
       [t1, c1, t2, c2, t3, c3].join('|') === 'Senior Software Engineer|Acme Corp|Software Engineer|Beta Labs|Software Engineering Intern|Gamma Systems',
       `Got ${[t1, c1, t2, c2, t3, c3].join(' | ')}`);
 
+    console.log('Dropdowns');
+    const dropdowns = await browser.open(`${site}/fixtures/dropdowns.html`);
+    const [education, country, dial, years] = await Promise.all(['#education', '#country', '#dial', '#years'].map((id) => dropdowns.until(VALUE(id), 40_000)));
+    check('chooses the education option that matches the profile', education === "Bachelor's degree", `Education was "${education}"`);
+    check('chooses the country option for USA', country === 'United States of America', `Country was "${country}"`);
+    check('chooses the phone code for +1', dial === 'United States (+1)', `Phone code was "${dial}"`);
+    check('chooses the years option for 5+ years', years === '5+ years', `Years was "${years}"`);
+    const custom = await dropdowns.until(VALUE('#custom-years'), 20_000);
+    check('chooses an option from a custom dropdown that opens on click', custom === '5+ years', `Custom dropdown was "${custom}"`);
+
     console.log('Application tracker');
     const tracker = await browser.open(`${dashboardUrl}#history`);
     const saved = await tracker.until(`document.body.innerText.includes('localhost') && document.querySelectorAll('select').length`);

@@ -30,7 +30,7 @@ const THIRD_PARTY = /(?:city|location).*(?:explore|preferred|desired|target|inte
 const ALIAS_GROUPS: string[][] = [
   ['india', 'in', 'bharat'],
   ['bangalore', 'bengaluru'],
-  ['united states', 'usa', 'us', 'u s a', 'america'],
+  ['united states', 'usa', 'us', 'u s a', 'america', 'united states of america'],
   ['united kingdom', 'uk', 'u k', 'britain', 'england'],
   ['yes', 'y', 'true', 'agree', 'i agree', 'authorized', 'eligible', 'willing'],
   ['no', 'n', 'false', 'not authorized', 'not eligible', 'unwilling'],
@@ -437,8 +437,10 @@ export function chooseOption(options: DetectedField['options'], candidate: strin
 
     let score = 0;
     for (const text of texts) {
+      const level = educationLevel(wanted);
       if (text === wanted) score = Math.max(score, 1);
       else if (aliasEquivalent(text, wanted)) score = Math.max(score, 0.95);
+      else if (level && educationLevel(text) === level) score = Math.max(score, 0.9);
       else if (containsWord(text, wanted) || containsWord(wanted, text)) score = Math.max(score, 0.88);
       else {
         const tokenScore = tokenOverlap(wanted, text);
@@ -510,6 +512,19 @@ export function coerceValue(field: DetectedField, value: string | boolean): stri
     return `https://${raw}`;
   }
   return raw;
+}
+
+/**
+ * The level of a degree, so "Bachelor of Science in Computer Science" matches a
+ * dropdown that says "Bachelor's degree". Only the level is compared.
+ */
+export function educationLevel(text: string): string | null {
+  if (/\bhigh school\b|\bsecondary\b/.test(text)) return 'high school';
+  if (/\bassociate\b/.test(text)) return 'associate';
+  if (/\bbachelor|\bb s\b|\bb a\b|\bb tech\b|\bb e\b|\bundergraduate\b/.test(text)) return 'bachelor';
+  if (/\bmaster|\bm s\b|\bm a\b|\bm tech\b|\bmba\b|\bpostgraduate\b/.test(text)) return 'master';
+  if (/\bdoctor|\bphd\b|\bdoctorate\b/.test(text)) return 'doctorate';
+  return null;
 }
 
 function aliasEquivalent(a: string, b: string): boolean {

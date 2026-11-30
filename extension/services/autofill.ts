@@ -51,6 +51,8 @@ export async function autofillPage(
   const hints = new Map<string, string>();
   // Numbered from the whole page, so a field skipped as already filled still counts.
   const slots = experienceSlots(allFields);
+  // Dropdown options are only known once the list has opened; load them before matching.
+  await primeComboBoxOptions(fields);
 
   // Acknowledge the fill once, when the top page gets its first value. The
   // background worker shows the result for all frames when everything is done.
@@ -329,8 +331,17 @@ async function setAndVerify(field: DetectedField, value: string | boolean): Prom
     for (let attempt = 0; attempt < 2; attempt += 1) {
       clearInvalidState(field);
       if (field.kind === 'select') await waitForSelectOptions(field, String(candidate));
-      if (field.kind === 'combobox') await applyCombobox(field, String(candidate));
-      else applyValue(field, candidate);
+      if (field.kind === 'combobox') {
+        // Custom dropdowns keep typed text even when no option was chosen, so a
+        // typed value must not count as filled.
+        const chosen = await applyCombobox(field, String(candidate));
+        if (!chosen) {
+          field.element.focus();
+          continue;
+        }
+      } else {
+        applyValue(field, candidate);
+      }
       await wait(attempt === 0 ? 100 : 200);
       if (verify(field, candidate)) return true;
       field.element.focus();
@@ -443,7 +454,8 @@ async function primeComboBoxOptions(fields: DetectedField[]): Promise<void> {
 }
 
 /** Drive ARIA/custom selects with the pointer/keyboard sequence their widgets expect. */
-async function applyCombobox(field: DetectedField, value: string | boolean): Promise<void> {
+/** Returns true only when a real option was chosen; typed text alone does not count. */
+async function applyCombobox(field: DetectedField, value: string | boolean): Promise<boolean> {
   const element = field.element;
   const wanted = String(value);
 
@@ -482,7 +494,7 @@ async function applyCombobox(field: DetectedField, value: string | boolean): Pro
       firePointer(target, 'mouseup');
       firePointer(target, 'click');
       await wait(150);
-      return;
+      return true;
     }
 
     // Keyboard fallback for virtualised lists that render options after filtering.
@@ -493,9 +505,10 @@ async function applyCombobox(field: DetectedField, value: string | boolean): Pro
       if (current && cleanText(current.textContent) === wantedLabel) {
         element.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
         await wait(120);
-        return;
+        return true;
       }
     }
+    return false;
   } finally {
     // Always close the dropdown. A still-open portal is what leaked options
     // from one field into the next during the same fill run.
@@ -872,6 +885,7 @@ async function watchForNewFields(
       fields.push(field);
     }
     if (!fresh.length) continue;
+    await primeComboBoxOptions(fresh);
 
     const pending: DetectedField[] = [];
     const freshHints = new Map<string, string>();
