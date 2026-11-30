@@ -457,7 +457,9 @@ async function primeComboBoxOptions(fields: DetectedField[]): Promise<void> {
 /** Returns true only when a real option was chosen; typed text alone does not count. */
 async function applyCombobox(field: DetectedField, value: string | boolean): Promise<boolean> {
   const element = field.element;
-  const wanted = String(value);
+  // The matcher hands back an option's internal value (on Greenhouse an element ID
+  // such as react-select-…-option-1). Type the visible label, never the ID.
+  const wanted = field.options.find((option) => option.value === String(value))?.label ?? String(value);
 
   try {
     // Open the widget first: custom portals (SuccessFactors, Workday) render
