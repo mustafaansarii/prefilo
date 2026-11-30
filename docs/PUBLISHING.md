@@ -10,7 +10,7 @@ registration.
 2. Tag and push: `git tag v1.0.0 && git push origin v1.0.0`.
 
 `.github/workflows/release.yml` then runs typecheck and tests, builds
-`job-application-assistant-extension-<version>-chrome.zip` and attaches it to a GitHub Release with install
+`prefilo-<version>-chrome.zip` and attaches it to a GitHub Release with install
 instructions. The workflow fails if the tag and the `package.json` version differ.
 
 To build the same zip locally: `cd extension && npm run zip` (output in `extension/.output/`).
@@ -28,7 +28,7 @@ If you later want one-click install and automatic updates:
 
 ### Listing copy
 
-**Name:** Job Application Assistant
+**Name:** Prefilo
 **Short description (≤132 chars):** AI job application autofill that works on any form: CV parsing, smart answers, checkboxes, dropdowns. You always submit.
 **Category:** Productivity
 **Long description:**
@@ -41,13 +41,13 @@ If you later want one-click install and automatic updates:
 > • Local-first: no account, no server, no tracking. You review and submit every application yourself.
 > • Never fills passwords, CAPTCHAs, signatures, payment or identity fields, and never ticks consent boxes.
 
-**Privacy policy URL:** `https://github.com/mustafaansarii/job_application_assistant/blob/main/PRIVACY.md`
-**Support URL:** `https://github.com/mustafaansarii/job_application_assistant/issues`
+**Privacy policy URL:** `https://github.com/mustafaansarii/prefilo/blob/main/PRIVACY.md`
+**Support URL:** `https://github.com/mustafaansarii/prefilo/issues`
 **Screenshots:** 1280×800 PNGs of the Dashboard, a filled form with outlines, and the popup review report.
 
 ### Permission justifications
 - **Single purpose:** Fill job application forms from the user's locally stored profile and CV.
-- **storage:** Saves the user's profile, CV and settings locally in the browser.
+- **storage:** Reads managed (enterprise) policy. The user's profile, CV and settings are kept in IndexedDB.
 - **activeTab / scripting:** Inject the form-filling script into the current tab when the user clicks Fill or presses Alt+F.
 - **webNavigation:** Enumerate frames in the current tab, because many applicant tracking systems render the form in an iframe.
 - **Host permission (all URLs):** Job forms live on thousands of employer and ATS domains that can't be listed ahead of time. The content script only acts on pages that look like job applications, only fills empty fields, and automatic filling can be turned off.
@@ -55,7 +55,7 @@ If you later want one-click install and automatic updates:
 - **Data usage disclosures:** Personally identifiable information and website content are handled. They are stored locally and sent only to the AI provider the user configures, if the user enables AI. Not sold, not used for ads or credit decisions.
 
 ## Pre-release checklist
-- [ ] `npm run verify` passes
+- [ ] `npm run verify` and `npm run test:e2e` pass
 - [ ] Demo profile is fictional (no real personal data in `data/seed-profile.ts`)
 - [ ] Version bumped in `extension/package.json`
 - [ ] Manually tested with `docs/test-form.html` and `docs/test-wizard.html`

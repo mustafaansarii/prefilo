@@ -7,7 +7,7 @@ const settings: Settings = {
   key: 'main', selectedResumeId: null, aiEnabled: true, aiProvider: 'openai-compatible',
   aiEndpoint: 'https://api.groq.com/openai/v1/chat/completions', aiModel: 'openai/gpt-oss-20b',
   aiApiKey: 'gsk_test', aiParseCv: true, aiInstructions: 'Prefer recent backend work.',
-  autoFill: true,
+  autoFill: true, autoFillBlockedSites: [], checkForUpdates: false, updateInfo: null,
   manualSubmissionOnly: true,
 };
 
@@ -20,7 +20,7 @@ const answer: AnswerRecord = {
 const application: ApplicationRecord = {
   id: 'app1', company: 'OldCo', position: 'Backend Engineer', jobUrl: 'https://example.com/job/1',
   createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-02T00:00:00.000Z', submittedAt: null,
-  resumeId: null, status: 'ready-to-submit', notes: 'Reviewed', jobDescription: 'Distributed order systems',
+  resumeId: null, status: 'ready-to-submit', notes: 'Reviewed', coverLetter: '', jobDescription: 'Distributed order systems',
   fields: [{
     label: 'Relevant experience', question: 'relevant experience',
     answer: 'Built enterprise APIs.', kind: 'textarea', source: 'ai',

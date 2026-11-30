@@ -3,6 +3,8 @@ import { answerFields } from '../services/ai';
 import { isQuestionLike, isSensitiveQuestion } from '../services/answer-history';
 import { applyResultsToReport } from '../services/application-history';
 import { chatAboutApplication } from '../services/chat';
+import { loadPolicy, siteAllowed } from '../services/policy';
+import { autoFillBlockedOn } from '../services/site-rules';
 import { applyEditsOnActiveTab, runOnActiveTab, runOnTab, showFillToastOnTab } from '../services/tab-bridge';
 import {
   clearAnswers, clearApplications, deleteApplication, getResume, getSettings, hasProfile, listAnswers,
@@ -192,6 +194,10 @@ async function autoFillTab(
     const tab = await browser.tabs.get(tabId);
     if (!tab.url || !/^https?:\/\//.test(tab.url)) return { ok: false, reason: 'unsupported' };
     if (expectedUrl && !samePage(tab.url, expectedUrl)) return { ok: false, reason: 'stale' };
+    // The user's own site switch and enterprise policy both end the page watcher.
+    if (autoFillBlockedOn(tab.url, settings) || !siteAllowed(tab.url, await loadPolicy())) {
+      return { ok: false, reason: 'disabled' };
+    }
 
     const resume = await activeResume();
     const report = await runOnTab(tabId, tab.url, profile, Boolean(resume), {

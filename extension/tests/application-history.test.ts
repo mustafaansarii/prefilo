@@ -37,7 +37,7 @@ describe('buildApplicationRecord', () => {
     const existing: ApplicationRecord = {
       id: 'fixed-id', company: 'OldCo', position: 'Old role', jobUrl: report.url,
       createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z',
-      submittedAt: null, resumeId: null, status: 'saved', notes: 'Keep this', jobDescription: '', fields: [],
+      submittedAt: null, resumeId: null, status: 'saved', notes: 'Keep this', coverLetter: '', jobDescription: '', fields: [],
       context: {
         pageTitle: 'Old role', jobTitle: 'Old role', company: 'OldCo', jobDescription: '',
         url: report.url, filledAt: '2026-01-01T00:00:00.000Z',

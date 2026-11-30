@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="extension/public/icons/icon-128.png" width="96" height="96" alt="Job Application Assistant logo">
+  <img src="extension/public/icons/icon-128.png" width="96" height="96" alt="Prefilo logo">
 </p>
 
-<h1 align="center">Job Application Assistant</h1>
+<h1 align="center">Prefilo</h1>
 
 <p align="center">
   A local-first Chrome extension that fills job applications from your CV and profile.<br>
@@ -10,10 +10,11 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/mustafaansarii/job_application_assistant/actions/workflows/ci.yml"><img src="https://github.com/mustafaansarii/job_application_assistant/actions/workflows/ci.yml/badge.svg" alt="CI status"></a>
-  <a href="https://github.com/mustafaansarii/job_application_assistant/releases/latest"><img src="https://img.shields.io/github/v/release/mustafaansarii/job_application_assistant?label=release&color=2546d6" alt="Latest release"></a>
-  <a href="https://github.com/mustafaansarii/job_application_assistant/releases"><img src="https://img.shields.io/github/downloads/mustafaansarii/job_application_assistant/total?color=16a34a" alt="Downloads"></a>
-  <a href="https://github.com/mustafaansarii/job_application_assistant/stargazers"><img src="https://img.shields.io/github/stars/mustafaansarii/job_application_assistant?style=flat" alt="GitHub stars"></a>
+  <a href="https://github.com/mustafaansarii/prefilo/actions/workflows/ci.yml"><img src="https://github.com/mustafaansarii/prefilo/actions/workflows/ci.yml/badge.svg" alt="CI status"></a>
+  <a href="https://github.com/mustafaansarii/prefilo/releases/latest"><img src="https://img.shields.io/github/v/release/mustafaansarii/prefilo?label=release&color=2546d6" alt="Latest release"></a>
+  <a href="https://github.com/mustafaansarii/prefilo/releases"><img src="https://img.shields.io/github/downloads/mustafaansarii/prefilo/total?color=16a34a" alt="Downloads"></a>
+  <a href="https://github.com/mustafaansarii/prefilo/stargazers"><img src="https://img.shields.io/github/stars/mustafaansarii/prefilo?style=flat" alt="GitHub stars"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license"></a>
 </p>
 
 <p align="center">
@@ -26,7 +27,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/mustafaansarii/job_application_assistant/releases/latest"><img src="https://img.shields.io/badge/Download-Chrome%20extension-2546d6?style=for-the-badge&logo=googlechrome&logoColor=white" alt="Download the Chrome extension"></a>
+  <a href="https://github.com/mustafaansarii/prefilo/releases/latest"><img src="https://img.shields.io/badge/Download-Chrome%20extension-2546d6?style=for-the-badge&logo=googlechrome&logoColor=white" alt="Download the Chrome extension"></a>
 </p>
 
 <p align="center">
@@ -51,11 +52,14 @@
 - **CV parsing:** PDF, DOCX and TXT files are parsed locally into an editable profile.
 - **Answer memory:** reviewed answers and past applications are reused on later forms.
 - **Review report:** lists filled, uncertain and missing fields before you submit.
+- **Per-site switch:** turn auto-fill off for one site, or everywhere, from the toolbar popup.
+- **Application tracker:** mark each application as applied, interview, offer or rejected, add notes, and export a CSV.
 - **Optional AI:** connect any OpenAI-compatible endpoint (free Groq preset included) for questions the profile cannot answer. Estimated answers are outlined amber.
+- **Cover letter drafts:** with AI on, draft a letter for any saved application from your profile and its job description.
 
-| Autofill with verified fields | Profile editor |
+| Autofill with verified fields | Application tracker |
 |---|---|
-| <img src="docs/images/autofill.png" alt="A job application form filled automatically, with green outlines on verified fields"> | <img src="docs/images/profile.png" alt="Profile editor with personal details from the demo profile"> |
+| <img src="docs/images/autofill.png" alt="A job application form filled automatically, with green outlines on verified fields"> | <img src="docs/images/tracker.png" alt="Application tracker with status filters, notes and a cover letter button"> |
 
 ## Safety
 
@@ -65,11 +69,11 @@ The extension never clicks Submit. Auto-fill only runs on pages that look like j
 
 The extension is free and is distributed through GitHub Releases, not the Chrome Web Store.
 
-1. Download the `*-chrome.zip` from the [latest release](https://github.com/mustafaansarii/job_application_assistant/releases/latest) and unzip it to a folder you will keep.
+1. Download the `*-chrome.zip` from the [latest release](https://github.com/mustafaansarii/prefilo/releases/latest) and unzip it to a folder you will keep.
 2. Open `chrome://extensions` and enable **Developer mode**.
 3. Click **Load unpacked** and select the unzipped folder.
 
-Updating is covered in [docs/INSTALL.md](docs/INSTALL.md).
+Updating is covered in [docs/INSTALL.md](docs/INSTALL.md). Manual installs do not update themselves; turn on **Privacy → Check GitHub for new versions** to be told when a new release is out.
 
 ## First use
 
@@ -78,13 +82,24 @@ Updating is covered in [docs/INSTALL.md](docs/INSTALL.md).
 3. Open a job application. It fills automatically; press `Alt + F` to refill.
 4. Review the outlines and the popup report, fill any gaps, and submit yourself.
 
-Auto-fill can be turned off in **Privacy → Automatic filling**.
+Auto-fill can be turned off everywhere, or for a single site, from the popup.
 
 ## Optional AI setup
 
-AI is off by default. To enable it, open Dashboard → **AI settings**, click **Use Groq free** (or enter another OpenAI-compatible endpoint and model) and paste your API key.
+AI is off by default and needs an API key from a provider. Groq has a free tier and is the built-in preset.
 
-Requests go directly from your browser to that endpoint. They can include your profile, remembered answers, application history and text from the current page. CV text is sent only if you opt in.
+### Get a Groq API key
+
+1. Open <https://console.groq.com/keys> and sign up or log in. No credit card is needed for the free tier.
+2. Click **Create API Key**, give it a name, and copy the key. It starts with `gsk_` and is shown only once.
+3. In the extension, open Dashboard → **AI settings** and click **Use Groq free (recommended)**.
+4. Paste the key into **API key** and turn on **Let AI fill unanswered fields**.
+
+Any other OpenAI-compatible provider works too: enter its endpoint, model and key in the same place.
+
+### What AI sends
+
+Requests go directly from your browser to that endpoint. They can include your profile, remembered answers, application history and text from the current page. CV text is sent only if you opt in. The key is stored only in your browser.
 
 ## Privacy and permissions
 
@@ -97,11 +112,12 @@ The extension requests `storage`, `activeTab`, `scripting`, `webNavigation` and 
 Requires Node.js 22+ and Google Chrome.
 
 ```bash
-git clone https://github.com/mustafaansarii/job_application_assistant.git
-cd job_application_assistant/extension
+git clone https://github.com/mustafaansarii/prefilo.git
+cd prefilo/extension
 npm install
 npm run dev      # or: npm run build
 npm run verify   # typecheck, tests and build
+npm run test:e2e # fills the test forms in headless Chrome (needs a build)
 ```
 
 Load `extension/.output/chrome-mv3` with **Load unpacked**. To try it on local test forms, run `python3 -m http.server 8000 --directory docs` from the repository root and open `test-form.html` or `test-wizard.html`.
@@ -116,4 +132,8 @@ More docs: [publishing a release](docs/PUBLISHING.md) · [enterprise policy](doc
 
 ## Contributing
 
-Bug reports and pull requests are welcome. For a form that does not fill correctly, open an [issue](https://github.com/mustafaansarii/job_application_assistant/issues) with the site and the **Copy debug JSON** output.
+Bug reports and pull requests are welcome. For a form that does not fill correctly, open an [issue](https://github.com/mustafaansarii/prefilo/issues) with the site and the **Copy debug JSON** output.
+
+## License
+
+[MIT](LICENSE)

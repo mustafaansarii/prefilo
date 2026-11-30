@@ -117,8 +117,20 @@ export interface Settings {
   aiInstructions: string;
   /** Fill detected job application forms when they load, without a button press. */
   autoFill: boolean;
+  /** Hostnames where the user turned automatic filling off. Manual fill still works there. */
+  autoFillBlockedSites: string[];
+  /** Opt-in: ask GitHub for the latest release when the dashboard opens. */
+  checkForUpdates: boolean;
+  /** Result of the last update check, cached so GitHub is not asked on every visit. */
+  updateInfo: UpdateInfo | null;
   /** Hard guarantee: the extension never presses a final submit button. */
   manualSubmissionOnly: true;
+}
+
+export interface UpdateInfo {
+  checkedAt: string;
+  latest: string;
+  url: string;
 }
 
 export interface ParseWarning {
@@ -132,7 +144,7 @@ export interface ParseResult {
   warnings: ParseWarning[];
 }
 
-/** Reserved for phase 5 — created now so the schema doesn't need a later migration. */
+/** 'saved' and 'filling' are legacy values; new records start as 'ready-to-submit'. */
 export type ApplicationStatus =
   | 'saved'
   | 'filling'
@@ -176,6 +188,8 @@ export interface ApplicationRecord {
   resumeId: string | null;
   status: ApplicationStatus;
   notes: string;
+  /** AI-drafted cover letter the user chose to keep with this application. */
+  coverLetter: string;
   /** Local copy of the job description, used as AI context on later forms. */
   jobDescription: string;
   /** Every answer filled on this application, kept for reuse. */

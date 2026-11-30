@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
-  ArrowRight, BadgeCheck, Download, FileText, History, LoaderCircle, LockKeyhole, RotateCcw, ShieldCheck, Sparkles, Trash2, Upload, UserRound, Zap,
+  ArrowRight, BadgeCheck, Download, ExternalLink, FileText, History, LoaderCircle, LockKeyhole, RefreshCw, RotateCcw, ShieldCheck, Sparkles, Upload, UserRound, X, Zap,
 } from 'lucide-react';
 import { Badge, Button, Card, EmptyState, TextAreaField, TextField, Toast, Toggle } from './ui';
+import { ApplicationTracker } from './ApplicationTracker';
 import { ProfileEditor } from './ProfileEditor';
 import { ResumeManager } from './ResumeManager';
 import {
@@ -15,6 +16,8 @@ import { GROQ_ENDPOINT, GROQ_MODEL } from '../services/ai';
 import { extractProfileWithAi } from '../services/cv-ai';
 import { describePolicy, loadPolicy } from '../services/policy';
 import { requestAiDataConsent } from '../services/browser-compat';
+import { setSiteBlocked } from '../services/site-rules';
+import { fetchLatestRelease, isFresh, isNewer } from '../services/update-check';
 import type { AnswerRecord, ApplicationRecord, Profile, ResumeRecord, Settings } from '../types/profile';
 
 type Tab = 'overview' | 'profile' | 'cv' | 'ai' | 'history' | 'privacy';
@@ -33,6 +36,8 @@ export function Dashboard() {
   const [fixingProfile, setFixingProfile] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
   const [policyNotes, setPolicyNotes] = useState<string[]>([]);
+  const [checkingUpdate, setCheckingUpdate] = useState(false);
+  const version = browser.runtime.getManifest().version;
 
   useEffect(() => {
     void loadPolicy().then((policy) => setPolicyNotes(describePolicy(policy)));
@@ -48,6 +53,14 @@ export function Dashboard() {
       setSettings(loadedSettings);
       setAnswers(loadedAnswers);
       setApplications(loadedApplications);
+      // Opt-in only, and at most twice a day: this is the one request to a fixed host.
+      if (loadedSettings.checkForUpdates && !isFresh(loadedSettings.updateInfo)) {
+        try {
+          setSettings(await updateSettings({ updateInfo: await fetchLatestRelease() }));
+        } catch {
+          // Offline or rate-limited: the dashboard works the same without it.
+        }
+      }
     })();
   }, []);
 
@@ -89,7 +102,7 @@ export function Dashboard() {
     const url = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
     const link = document.createElement('a');
     link.href = url;
-    link.download = 'job-autofill-profile.json';
+    link.download = 'prefilo-profile.json';
     link.click();
     URL.revokeObjectURL(url);
     notify('Profile exported as JSON.', 'green');
@@ -131,6 +144,19 @@ export function Dashboard() {
     await clearApplications();
     setApplications([]);
     notify('Application history cleared.', 'slate');
+  }
+
+  async function checkUpdateNow() {
+    setCheckingUpdate(true);
+    try {
+      const info = await fetchLatestRelease();
+      setSettings(await updateSettings({ updateInfo: info }));
+      notify(isNewer(info, version) ? `Version ${info.latest} is available.` : 'You have the latest version.', 'green');
+    } catch (error) {
+      notify(error instanceof Error ? `Update check failed: ${error.message}` : 'Update check failed.', 'amber');
+    } finally {
+      setCheckingUpdate(false);
+    }
   }
 
   async function removeApplication(id: string) {
@@ -186,7 +212,7 @@ export function Dashboard() {
           <div className="flex items-center gap-3">
             <img src="/icons/icon-48.png" alt="" className="h-11 w-11 rounded-2xl shadow-sm" />
             <div>
-              <h1 className="text-sm font-bold tracking-tight text-ink-900">Job Autofill</h1>
+              <h1 className="text-sm font-bold tracking-tight text-ink-900">Prefilo</h1>
               <p className="text-[11px] text-slate-500">Private by default · you always submit manually</p>
             </div>
           </div>
@@ -214,6 +240,15 @@ export function Dashboard() {
             </button>
           ))}
         </nav>
+
+        {settings?.checkForUpdates && isNewer(settings.updateInfo, version) && (
+          <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-brand-200 bg-brand-50 px-4 py-3 text-xs text-brand-900">
+            <span><strong>Version {settings.updateInfo!.latest} is available.</strong> You have {version}. Download it and reload the extension to update.</span>
+            <a href={settings.updateInfo!.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-semibold text-brand-700 hover:underline">
+              Open release <ExternalLink size={12} />
+            </a>
+          </div>
+        )}
 
         {!ready ? (
           <p className="text-sm text-slate-500">Loading your local data…</p>
@@ -384,7 +419,10 @@ export function Dashboard() {
                   Use Groq free (recommended)
                 </Button>
                 <span className="text-[11px] text-slate-500">
-                  Fast free tier, no card required. Get a key at console.groq.com/keys.
+                  Fast free tier, no card required.{' '}
+                  <a href="https://console.groq.com/keys" target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-semibold text-brand-700 hover:underline">
+                    Get a free key at console.groq.com/keys <ExternalLink size={11} />
+                  </a>
                 </span>
               </div>
 
@@ -430,61 +468,16 @@ export function Dashboard() {
           </div>
         ) : tab === 'history' ? (
           <div className="space-y-5">
-            <Card
-              title="Previous applications"
-              description="Every filled form is saved here and used as context for the next application."
-              icon={<History size={18} />}
-              action={<Button variant="secondary" size="sm" onClick={() => void forgetHistory()}>Clear history</Button>}
-            >
-              {applications.length === 0 ? (
-                <EmptyState
-                  icon={<History size={28} />}
-                  title="No applications saved yet"
-                  description="Fill any job application and its answers will appear here for reuse on the next form."
-                />
-              ) : (
-                <div className="space-y-3">
-                  {applications.map((application) => (
-                    <div key={application.id} className="rounded-xl border border-slate-200 bg-slate-50 p-4">
-                      <div className="flex flex-wrap items-start justify-between gap-3">
-                        <div className="min-w-0">
-                          <p className="truncate text-sm font-semibold text-slate-900">
-                            {application.position || 'Application'} {application.company && <span className="text-slate-500">at {application.company}</span>}
-                          </p>
-                          <p className="mt-1 truncate text-[11px] text-slate-500">{application.jobUrl}</p>
-                          <p className="mt-2 text-[11px] text-slate-500">
-                            {application.fields.length} saved answers · {new Date(application.updatedAt).toLocaleString()}
-                          </p>
-                          <p className="mt-1 text-[10px] text-slate-400">
-                            {application.context?.frames ?? 1} frame(s) · filled {new Date(application.context?.filledAt ?? application.createdAt).toLocaleString()}
-                          </p>
-                        </div>
-                        <Button variant="ghost" size="sm" onClick={() => void removeApplication(application.id)}>
-                          <Trash2 size={14} /> Remove
-                        </Button>
-                      </div>
-                      <details className="mt-3">
-                        <summary className="cursor-pointer text-xs font-medium text-brand-700">View saved context and answers</summary>
-                        <div className="mt-2 space-y-2">
-                          <p className="text-[11px] text-slate-600"><span className="font-medium">Page:</span> {application.context?.pageTitle || application.position || '—'}</p>
-                          <p className="text-[11px] text-slate-600"><span className="font-medium">Check:</span> {application.context?.checksSummary || 'No blocking native-browser issues found.'}</p>
-                          {application.jobDescription && (
-                            <p className="whitespace-pre-wrap rounded-lg bg-white p-2 text-[11px] leading-relaxed text-slate-600">
-                              <span className="font-medium">Job description:</span> {application.jobDescription}
-                            </p>
-                          )}
-                          {application.fields.map((field, index) => (
-                            <p key={`${field.question}-${index}`} className="text-[11px] text-slate-600">
-                              <span className="font-medium">{field.label}:</span> {field.answer}
-                            </p>
-                          ))}
-                        </div>
-                      </details>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </Card>
+            <ApplicationTracker
+              applications={applications}
+              profile={profile!}
+              settings={settings!}
+              resumeText={settings!.aiParseCv ? resume?.text : undefined}
+              onChanged={(updated) => setApplications((current) => current.map((item) => item.id === updated.id ? updated : item))}
+              onRemove={(id) => void removeApplication(id)}
+              onClear={() => void forgetHistory()}
+              onToast={notify}
+            />
             <Card
               title="Remembered answers"
               description={`All ${answers.length} answers kept for reuse on later forms. Nothing is pruned automatically.`}
@@ -523,6 +516,52 @@ export function Dashboard() {
                 </ul>
                 <p className="mt-2 text-[11px] text-slate-500">Final submission is always manual.</p>
               </div>
+            </Card>
+
+            <Card title="Sites where auto-fill is off" description="Turn auto-fill off for a site from the toolbar popup. The Fill button and Alt + F still work there." icon={<ShieldCheck size={18} />}>
+              {settings!.autoFillBlockedSites.length === 0 ? (
+                <p className="text-xs text-slate-500">No sites yet. Auto-fill runs on every detected job form.</p>
+              ) : (
+                <ul className="flex flex-wrap gap-2">
+                  {settings!.autoFillBlockedSites.map((site) => (
+                    <li key={site} className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 py-1 pl-3 pr-1 text-xs font-medium text-ink-700">
+                      {site}
+                      <button
+                        type="button"
+                        aria-label={`Allow auto-fill on ${site}`}
+                        className="rounded-full p-1 text-slate-500 transition-colors hover:bg-slate-200 hover:text-ink-900"
+                        onClick={() => void patchSettings({ autoFillBlockedSites: setSiteBlocked(settings!.autoFillBlockedSites, site, false) })}
+                      >
+                        <X size={12} />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Card>
+
+            <Card title="Updates" description={`You have version ${version}. This extension is installed by hand, so it does not update itself.`} icon={<RefreshCw size={18} />}>
+              <Toggle
+                checked={settings!.checkForUpdates}
+                label="Check GitHub for new versions"
+                description="Off by default. When on, opening this dashboard asks api.github.com for the latest release, at most twice a day. The request contains none of your data, but GitHub sees your IP address like any website you visit."
+                onChange={(checked) => void (async () => {
+                  await patchSettings({ checkForUpdates: checked, ...(checked ? {} : { updateInfo: null }) });
+                  if (checked) await checkUpdateNow();
+                })()}
+              />
+              {settings!.checkForUpdates && (
+                <div className="mt-4 flex flex-wrap items-center gap-3">
+                  <Button variant="secondary" size="sm" disabled={checkingUpdate} onClick={() => void checkUpdateNow()}>
+                    {checkingUpdate ? <LoaderCircle size={14} className="animate-spin" /> : <RefreshCw size={14} />} Check now
+                  </Button>
+                  <span className="text-[11px] text-slate-500">
+                    {settings!.updateInfo
+                      ? `Latest release: ${settings!.updateInfo.latest} · checked ${new Date(settings!.updateInfo.checkedAt).toLocaleString()}`
+                      : 'Not checked yet.'}
+                  </span>
+                </div>
+              )}
             </Card>
 
             <Card title="Your data, your device" description="Profile and CV are stored in this browser's IndexedDB. There is no project server, account or analytics." icon={<ShieldCheck size={18} />}>

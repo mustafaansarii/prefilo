@@ -61,13 +61,28 @@ export function shouldRefill(input: {
 const MAX_SENDS = 40;
 const MIN_GAP_MS = 2_500;
 const SETTLE_MS = 900;
+/** Checks made after a page load before an unrecognised page is left alone (~30s). */
+const BOOT_ATTEMPTS = 24;
+/** Shorter look after a click or route change on a page that was asleep (~10s). */
+const WAKE_ATTEMPTS = 8;
+
+/**
+ * Pure helper, exported for tests. Watching DOM changes costs work on every
+ * page the user opens, so it continues only on pages already recognised as a
+ * job application, or while a bounded look at a new page is still running.
+ */
+export function shouldKeepWatching(everDetected: boolean, attempts: number, limit: number): boolean {
+  return everDetected || attempts < limit;
+}
 
 /**
  * Content-script entry point. Waits for a client-rendered application form,
  * asks the background worker to fill this tab, and then keeps watching for
  * multi-step wizards: a new step (SPA route change or freshly rendered empty
- * fields) triggers another only-empty fill. It never fills a page itself and
- * never submits anything; the background worker re-checks every setting.
+ * fields) triggers another only-empty fill. Pages that never look like a job
+ * application stop being watched after a short window and are only looked at
+ * again when the user clicks or the URL changes. It never fills a page itself
+ * and never submits anything; the background worker re-checks every setting.
  */
 export function installAutoFill(): void {
   if (typeof location === 'undefined' || !/^https?:$/.test(location.protocol)) return;
@@ -78,7 +93,10 @@ export function installAutoFill(): void {
   let lastUrl = location.href;
   let urlChanged = false;
   let timer = 0;
+  let boot = 0;
   let attempts = 0;
+  let watching = false;
+  let stopped = false;
   const known = new WeakSet<HTMLElement>();
 
   const newEmptyFields = (): number => {
@@ -98,6 +116,7 @@ export function installAutoFill(): void {
 
   const evaluate = () => {
     timer = 0;
+    if (stopped) return;
     if (location.href !== lastUrl) {
       lastUrl = location.href;
       urlChanged = true;
@@ -121,6 +140,7 @@ export function installAutoFill(): void {
     sends += 1;
     lastSend = Date.now();
     markKnown();
+    watch();
     try {
       void Promise.resolve(browser.runtime.sendMessage({ type: 'JAA_AUTO_FILL' }))
         .then((reply: unknown) => {
@@ -130,6 +150,7 @@ export function installAutoFill(): void {
             for (const field of detectFields()) known.delete(field.element);
             schedule(MIN_GAP_MS);
           }
+          // Auto-fill is off globally, for this site, or by policy.
           if (reason === 'disabled') stopAll();
         })
         .catch(() => undefined);
@@ -140,6 +161,7 @@ export function installAutoFill(): void {
   };
 
   const schedule = (delay = SETTLE_MS) => {
+    if (stopped) return;
     if (timer) window.clearTimeout(timer);
     timer = window.setTimeout(evaluate, delay);
   };
@@ -148,26 +170,60 @@ export function installAutoFill(): void {
   const observer = typeof MutationObserver !== 'undefined'
     ? new MutationObserver(() => schedule())
     : null;
-  observer?.observe(document.documentElement, { childList: true, subtree: true });
+  const watch = () => {
+    if (watching || stopped) return;
+    watching = true;
+    observer?.observe(document.documentElement, { childList: true, subtree: true });
+  };
+  const sleep = () => {
+    watching = false;
+    observer?.disconnect();
+    if (timer) window.clearTimeout(timer);
+    timer = 0;
+  };
+
+  /** Look at the page for a bounded time, then leave it alone unless it is a job form. */
+  const look = (limit: number) => {
+    if (stopped) return;
+    attempts = 0;
+    watch();
+    if (boot) window.clearInterval(boot);
+    boot = window.setInterval(() => {
+      attempts += 1;
+      const keep = shouldKeepWatching(everDetected, attempts, limit);
+      if (keep && !everDetected) {
+        schedule(0);
+        return;
+      }
+      // Recognised pages keep the observer and no longer need this timer.
+      window.clearInterval(boot);
+      boot = 0;
+      if (!keep) sleep();
+    }, 1250);
+  };
 
   // Cheap URL poll catches pushState/replaceState route changes without
   // monkey-patching the page's history object.
   const urlPoll = window.setInterval(() => {
-    if (location.href !== lastUrl) schedule(SETTLE_MS);
+    if (location.href === lastUrl) return;
+    if (watching) schedule(SETTLE_MS);
+    else look(WAKE_ATTEMPTS);
   }, 1000);
 
-  // Initial detection loop for slow client-rendered forms.
-  const boot = window.setInterval(() => {
-    attempts += 1;
-    if (everDetected || attempts >= 24) window.clearInterval(boot);
-    else schedule(0);
-  }, 1250);
+  // "Apply" buttons often open the form in place without changing the URL.
+  const onClick = () => {
+    if (!watching && !boot) look(WAKE_ATTEMPTS);
+  };
+  document.addEventListener('click', onClick, { capture: true, passive: true });
+
+  look(BOOT_ATTEMPTS);
   window.setTimeout(() => schedule(0), 750);
 
   function stopAll() {
-    observer?.disconnect();
+    stopped = true;
+    sleep();
     window.clearInterval(urlPoll);
-    window.clearInterval(boot);
-    if (timer) window.clearTimeout(timer);
+    if (boot) window.clearInterval(boot);
+    document.removeEventListener('click', onClick, { capture: true });
   }
 }

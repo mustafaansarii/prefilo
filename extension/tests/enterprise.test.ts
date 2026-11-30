@@ -12,7 +12,7 @@ import type { DetectedField } from '../types/form';
 const settings: Settings = {
   key: 'main', selectedResumeId: null, aiEnabled: true, aiProvider: 'openai-compatible',
   aiEndpoint: 'https://api.groq.com/openai/v1/chat/completions', aiModel: 'm', aiApiKey: 'k',
-  aiParseCv: true, aiInstructions: '', autoFill: true, manualSubmissionOnly: true,
+  aiParseCv: true, aiInstructions: '', autoFill: true, autoFillBlockedSites: [], checkForUpdates: false, updateInfo: null, manualSubmissionOnly: true,
 };
 
 describe('enterprise policy', () => {

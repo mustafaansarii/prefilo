@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Job Autofill — generic test form</title>
+  <title>Prefilo — generic test form</title>
   <style>
     body { font-family: system-ui, sans-serif; max-width: 640px; margin: 40px auto; padding: 0 16px; color: #0f172a; }
     h1 { font-size: 20px; }
@@ -11,6 +11,8 @@
     label { display: grid; gap: 5px; font-size: 13px; font-weight: 600; }
     input, select, textarea { padding: 9px; border: 1px solid #cbd5e1; border-radius: 8px; font: inherit; }
     fieldset { border: 1px solid #e2e8f0; border-radius: 8px; }
+    label:has(> input[type="radio"]), label:has(> input[type="checkbox"]) { display: flex; align-items: center; gap: 8px; font-weight: 500; }
+    input[type="radio"], input[type="checkbox"] { padding: 0; margin: 0; }
     .note { background: #fffbeb; padding: 10px 12px; border-radius: 8px; font-size: 13px; }
     button { padding: 10px 16px; border: 0; border-radius: 8px; background: #334155; color: white; font-weight: 600; }
   </style>

@@ -14,7 +14,7 @@ const settings: Settings = {
   aiApiKey: 'gsk_test',
   aiParseCv: false,
   aiInstructions: '',
-  autoFill: true,
+  autoFill: true, autoFillBlockedSites: [], checkForUpdates: false, updateInfo: null,
   manualSubmissionOnly: true,
 };
 
@@ -127,7 +127,7 @@ describe('answerFields', () => {
     const application: ApplicationRecord = {
       id: 'app-1', company: 'OldCo', position: 'Backend Engineer', jobUrl: 'https://example.com/job/1',
       createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z', submittedAt: null,
-      resumeId: null, status: 'ready-to-submit', notes: '', jobDescription: 'Customer-facing systems',
+      resumeId: null, status: 'ready-to-submit', notes: '', coverLetter: '', jobDescription: 'Customer-facing systems',
       fields: [{
         label: 'Describe your customer-facing experience', question: 'describe your customer facing experience',
         answer: 'I worked with enterprise clients.', kind: 'textarea', source: 'ai',
@@ -161,7 +161,7 @@ describe('answerFields', () => {
     const application: ApplicationRecord = {
       id: 'app-2', company: 'OldCo', position: 'Backend Engineer', jobUrl: 'https://example.com/job/2',
       createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z', submittedAt: null,
-      resumeId: null, status: 'ready-to-submit', notes: '', jobDescription: 'Customer-facing systems',
+      resumeId: null, status: 'ready-to-submit', notes: '', coverLetter: '', jobDescription: 'Customer-facing systems',
       fields: [],
       context: {
         pageTitle: 'Backend Engineer', jobTitle: 'Backend Engineer', company: 'OldCo',

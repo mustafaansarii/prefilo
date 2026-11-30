@@ -1,6 +1,7 @@
 import { isSensitiveQuestion, normalizeQuestion } from './answer-history';
 import {
   newId, type AnswerSource, type ApplicationContext, type ApplicationFieldRecord, type ApplicationRecord,
+  type ApplicationStatus,
 } from '../types/profile';
 import type { FillReport, FillResultField } from '../types/form';
 
@@ -22,6 +23,7 @@ export function buildApplicationRecord(
     resumeId,
     status: existing?.status ?? 'ready-to-submit',
     notes: existing?.notes ?? '',
+    coverLetter: existing?.coverLetter ?? '',
     jobDescription: report.job?.description ?? existing?.jobDescription ?? '',
     fields: dedupeFields([
       ...buildFields(report),
@@ -137,4 +139,61 @@ export function summarizeApplications(applications: ApplicationRecord[], limit =
       source: field.source,
     })),
   }));
+}
+
+/** Tracker stages the user can pick, in pipeline order. */
+export const TRACKER_STATUSES: Array<{ value: ApplicationStatus; label: string }> = [
+  { value: 'ready-to-submit', label: 'Filled' },
+  { value: 'applied', label: 'Applied' },
+  { value: 'interview', label: 'Interview' },
+  { value: 'offer', label: 'Offer' },
+  { value: 'rejected', label: 'Rejected' },
+];
+
+export function statusLabel(status: ApplicationStatus): string {
+  return TRACKER_STATUSES.find((item) => item.value === status)?.label ?? 'Filled';
+}
+
+/**
+ * Apply a user edit from the tracker. Only the user marks an application as
+ * applied; the first time they do, the date is recorded.
+ */
+export function applyApplicationPatch(
+  record: ApplicationRecord,
+  patch: Partial<Pick<ApplicationRecord, 'status' | 'notes' | 'coverLetter'>>,
+  now = new Date().toISOString(),
+): ApplicationRecord {
+  const next: ApplicationRecord = { ...record };
+  if (patch.status) {
+    next.status = patch.status;
+    const submitted = patch.status !== 'ready-to-submit' && patch.status !== 'saved' && patch.status !== 'filling';
+    if (submitted && !next.submittedAt) next.submittedAt = now;
+    if (!submitted) next.submittedAt = null;
+  }
+  if (patch.notes !== undefined) next.notes = patch.notes.slice(0, 4000);
+  if (patch.coverLetter !== undefined) next.coverLetter = patch.coverLetter.slice(0, 8000);
+  return next;
+}
+
+/** Spreadsheets run cells that start with = + - @ as formulas; job pages are untrusted text. */
+function csvCell(value: string): string {
+  const flat = value.replace(/\r?\n/g, ' ').trim();
+  const safe = /^[=+\-@\t]/.test(flat) ? `'${flat}` : flat;
+  return `"${safe.replace(/"/g, '""')}"`;
+}
+
+export function applicationsToCsv(applications: ApplicationRecord[]): string {
+  const rows = [['Company', 'Position', 'Status', 'Applied on', 'Filled on', 'URL', 'Notes']];
+  for (const application of applications) {
+    rows.push([
+      application.company,
+      application.position,
+      statusLabel(application.status),
+      application.submittedAt?.slice(0, 10) ?? '',
+      application.createdAt.slice(0, 10),
+      application.jobUrl,
+      application.notes,
+    ]);
+  }
+  return rows.map((row) => row.map(csvCell).join(',')).join('\r\n');
 }

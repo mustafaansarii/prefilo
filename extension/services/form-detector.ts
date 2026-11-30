@@ -98,6 +98,14 @@ function textOf(element: Element | null | undefined): string {
   return clean(element.textContent ?? '');
 }
 
+/** A <label> that wraps its control: the question is the text outside the control, not its options. */
+function labelOwnText(label: HTMLLabelElement): string {
+  if (!label.querySelector('select, textarea, [role="option"]')) return textOf(label);
+  const clone = label.cloneNode(true) as HTMLElement;
+  clone.querySelectorAll('select, textarea, [role="option"]').forEach((child) => child.remove());
+  return clean(clone.textContent ?? '');
+}
+
 function isRadio(element: HTMLElement): element is HTMLInputElement {
   return element instanceof HTMLInputElement && element.type === 'radio';
 }
@@ -378,7 +386,7 @@ function hasRequiredMarker(element: HTMLElement): boolean {
 function findLabel(element: HTMLElement): string {
   const candidates: string[] = [];
   const labelled = element as HTMLElement & { labels?: NodeListOf<HTMLLabelElement> };
-  const labelText = [...(labelled.labels ?? [])].map((label) => textOf(label)).filter(Boolean).join(' ');
+  const labelText = [...(labelled.labels ?? [])].map((label) => labelOwnText(label)).filter(Boolean).join(' ');
   if (labelText) candidates.push(labelText);
 
   const root = element.getRootNode() as ParentNode;

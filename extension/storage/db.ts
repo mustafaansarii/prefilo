@@ -1,7 +1,7 @@
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
 import { GROQ_ENDPOINT, GROQ_MODEL } from '../services/ai';
 import { normalizeQuestion } from '../services/answer-history';
-import { buildApplicationRecord } from '../services/application-history';
+import { applyApplicationPatch, buildApplicationRecord } from '../services/application-history';
 import { applyPolicy, loadPolicy } from '../services/policy';
 import type { FillReport } from '../types/form';
 import {
@@ -25,6 +25,7 @@ interface AppDB extends DBSchema {
   answers: { key: string; value: AnswerRecord; indexes: { 'by-question': string; 'by-updatedAt': string } };
 }
 
+// Kept from the project's earlier name so existing local data is not lost.
 const DB_NAME = 'job-application-assistant';
 const DB_VERSION = 2;
 const MAIN_KEY = 'main';
@@ -65,6 +66,9 @@ export function defaultSettings(): Settings {
     aiParseCv: false,
     aiInstructions: '',
     autoFill: true,
+    autoFillBlockedSites: [],
+    checkForUpdates: false,
+    updateInfo: null,
     manualSubmissionOnly: true,
   };
 }
@@ -147,7 +151,8 @@ export async function deleteResume(id: string): Promise<void> {
 /** The user's own saved settings, before any enterprise policy is applied. */
 async function storedSettings(): Promise<Settings> {
   const stored = await (await db()).get('settings', MAIN_KEY);
-  return { ...defaultSettings(), ...stored };
+  const merged = { ...defaultSettings(), ...stored };
+  return { ...merged, autoFillBlockedSites: Array.isArray(merged.autoFillBlockedSites) ? merged.autoFillBlockedSites : [] };
 }
 
 /** Effective settings: user choices narrowed by managed (enterprise) policy. */
@@ -224,6 +229,7 @@ function normalizeApplication(value: ApplicationRecord): ApplicationRecord {
     resumeId: value.resumeId ?? null,
     status: value.status ?? 'ready-to-submit',
     notes: value.notes ?? '',
+    coverLetter: value.coverLetter ?? '',
     jobDescription: value.jobDescription ?? '',
     fields: Array.isArray(value.fields) ? value.fields : [],
     context: emptyApplicationContext(value.context),
@@ -233,6 +239,19 @@ function normalizeApplication(value: ApplicationRecord): ApplicationRecord {
 export async function listApplications(): Promise<ApplicationRecord[]> {
   const all = await (await db()).getAll('applications');
   return all.map(normalizeApplication).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+}
+
+/** Tracker edits made by the user: status, notes and a kept cover letter. */
+export async function updateApplication(
+  id: string,
+  patch: Partial<Pick<ApplicationRecord, 'status' | 'notes' | 'coverLetter'>>,
+): Promise<ApplicationRecord | undefined> {
+  const database = await db();
+  const existing = await database.get('applications', id);
+  if (!existing) return undefined;
+  const updated = applyApplicationPatch(normalizeApplication(existing), patch);
+  await database.put('applications', updated);
+  return updated;
 }
 
 export async function deleteApplication(id: string): Promise<void> {

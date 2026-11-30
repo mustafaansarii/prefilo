@@ -5,7 +5,8 @@ import {
 } from 'lucide-react';
 import '../../styles.css';
 import { Badge, Button, Progress } from '../../components/ui';
-import { getSettings, listResumes, loadProfile } from '../../storage/db';
+import { getSettings, listResumes, loadProfile, updateSettings } from '../../storage/db';
+import { autoFillBlockedOn, setSiteBlocked, siteHost } from '../../services/site-rules';
 import { clearPageHighlights, runOnActiveTab } from '../../services/tab-bridge';
 import type { ChatMessage, ChatResponse, FillReport, FillResultField } from '../../types/form';
 import type { Profile, ResumeRecord } from '../../types/profile';
@@ -13,12 +14,14 @@ import type { Profile, ResumeRecord } from '../../types/profile';
 function Popup() {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [resume, setResume] = useState<ResumeRecord | null>(null);
-  const [page, setPage] = useState<{ host: string; supported: boolean } | null>(null);
+  const [page, setPage] = useState<{ host: string; supported: boolean; site: string | null; url: string } | null>(null);
   const [report, setReport] = useState<FillReport | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [aiEnabled, setAiEnabled] = useState(false);
   const [autoFill, setAutoFill] = useState(false);
+  const [blockedSites, setBlockedSites] = useState<string[]>([]);
+  const [reloadHint, setReloadHint] = useState(false);
   const [chatOpen, setChatOpen] = useState(false);
   const [chatBusy, setChatBusy] = useState(false);
   const [chatInput, setChatInput] = useState('');
@@ -34,10 +37,11 @@ function Popup() {
       const supported = /^https?:\/\//.test(url);
       let host = 'Unsupported page';
       try { host = supported ? new URL(url).host : host; } catch { /* keep fallback */ }
-      setPage({ host, supported });
+      setPage({ host, supported, site: siteHost(url), url });
       const settings = await getSettings();
       setAiEnabled(settings.aiEnabled && settings.aiProvider === 'openai-compatible' && Boolean(settings.aiApiKey));
       setAutoFill(settings.autoFill);
+      setBlockedSites(settings.autoFillBlockedSites);
       const saved = await browser.runtime.sendMessage({ type: 'JAA_REPORT_GET' }) as FillReport | null;
       // Only restore an exact tab/URL match — a different job on the same host must not show stale fields.
       if (saved?.url === url && saved.tabId === tab?.id && supported) setReport(saved);
@@ -58,6 +62,20 @@ function Popup() {
     } finally {
       setBusy(false);
     }
+  }
+
+  async function toggleAutoFill(on: boolean) {
+    // Policy can force this off, so show what was actually saved.
+    const next = await updateSettings({ autoFill: on });
+    setAutoFill(next.autoFill);
+    setReloadHint(next.autoFill);
+  }
+
+  async function toggleSite(on: boolean) {
+    if (!page?.site) return;
+    const next = await updateSettings({ autoFillBlockedSites: setSiteBlocked(blockedSites, page.site, !on) });
+    setBlockedSites(next.autoFillBlockedSites);
+    setReloadHint(on);
   }
 
   async function clear() {
@@ -103,6 +121,7 @@ function Popup() {
   }
 
   const ready = Boolean(page?.supported && profile?.contact.fullName);
+  const siteBlocked = Boolean(page && autoFillBlockedOn(page.url, { autoFillBlockedSites: blockedSites }));
 
   return (
     <div className="w-[380px] bg-[#f7f9fc]">
@@ -110,7 +129,7 @@ function Popup() {
         <div className="flex items-center gap-2.5">
           <img src="/icons/icon-32.png" alt="" className="h-9 w-9 rounded-xl shadow-sm" />
           <div>
-            <p className="text-[13px] font-bold leading-tight tracking-tight text-ink-900">Job Autofill</p>
+            <p className="text-[13px] font-bold leading-tight tracking-tight text-ink-900">Prefilo</p>
             <p className="text-[10px] text-slate-500">Your private application co-pilot</p>
           </div>
         </div>
@@ -157,7 +176,9 @@ function Popup() {
               </div>
             ) : (
               <p className="mt-2 max-w-[300px] text-[11px] leading-relaxed text-white/75">
-                {autoFill
+                {autoFill && siteBlocked
+                  ? 'Auto-fill is off for this site. Press Fill when you are ready, review every answer, then submit it yourself.'
+                  : autoFill
                   ? 'Auto-fill is on for detected job forms. Review every answer on the page, then submit it yourself.'
                   : 'Auto-fill is off. Press Fill when you are ready, review every answer, then submit it yourself.'}
               </p>
@@ -177,6 +198,24 @@ function Popup() {
           <MiniStat label="Profile" value={profile?.contact.fullName?.split(' ')[0] ?? 'Missing'} ok={Boolean(profile?.contact.fullName)} />
           <MiniStat label="CV" value={resume ? 'Stored' : 'None'} ok={Boolean(resume)} />
           <MiniStat label="AI" value={aiEnabled ? 'On' : 'Off'} ok={aiEnabled} />
+        </div>
+
+        <div className="surface divide-y divide-slate-100 rounded-2xl">
+          <SwitchRow
+            label="Auto-fill job forms"
+            description={autoFill ? 'Fills detected job forms when they load.' : 'Off everywhere. Use the Fill button or Alt + F.'}
+            checked={autoFill}
+            onChange={(on) => void toggleAutoFill(on)}
+          />
+          {autoFill && page?.site && (
+            <SwitchRow
+              label={`Auto-fill on ${page.site}`}
+              description={siteBlocked ? 'Off for this site. The Fill button still works.' : 'On for this site.'}
+              checked={!siteBlocked}
+              onChange={(on) => void toggleSite(on)}
+            />
+          )}
+          {reloadHint && <p className="px-3 py-2 text-[10px] leading-snug text-slate-500">Reload the page for auto-fill to start on it.</p>}
         </div>
 
         {!ready && (
@@ -270,6 +309,32 @@ function Popup() {
           <span>Colored outlines show what was filled. Review everything and <strong>submit manually</strong> — this extension never presses Submit.</span>
         </div>
       </main>
+    </div>
+  );
+}
+
+function SwitchRow({ label, description, checked, onChange }: {
+  label: string;
+  description: string;
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+}) {
+  return (
+    <div className="flex items-center justify-between gap-3 px-3 py-2.5">
+      <div className="min-w-0">
+        <p className="truncate text-[11px] font-semibold text-ink-900">{label}</p>
+        <p className="text-[10px] leading-snug text-slate-500">{description}</p>
+      </div>
+      <button
+        type="button"
+        role="switch"
+        aria-checked={checked}
+        aria-label={label}
+        onClick={() => onChange(!checked)}
+        className={`relative h-5 w-9 shrink-0 rounded-full transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-400 ${checked ? 'bg-brand-600' : 'bg-slate-300'}`}
+      >
+        <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-all ${checked ? 'left-[18px]' : 'left-0.5'}`} />
+      </button>
     </div>
   );
 }
