@@ -201,8 +201,12 @@ async function main() {
 
     console.log('Single-page form');
     const form = await browser.open(`${site}/test-form.html`);
+    const formOpened = Date.now();
     const name = await form.until(VALUE('#name'));
     check('fills the form without a click', name === 'Alex Morgan', `Full name was "${name}"`);
+    const TOAST = `document.getElementById('jaa-fill-toast')?.shadowRoot`;
+    const toastText = await form.until(`${TOAST}?.querySelector('.title')?.textContent`, 8000);
+    check('shows a toast within seconds, before every frame has finished', /^Filled \d+ fields?$/.test(toastText ?? '') && Date.now() - formOpened < 9000, `Toast said "${toastText}"`);
     check('fills email from the profile', await form.until(VALUE('#email')) === 'alex.morgan@example.com');
     check('chooses a dropdown option', Boolean(await form.until(VALUE('#experience'))));
     const selectLabel = await form.evaluate(`document.querySelector('#experience').dataset.jaaLabel`);
@@ -211,6 +215,11 @@ async function main() {
     check('fills a field inside an iframe', Boolean(await form.until(`document.querySelector('iframe').contentDocument.querySelector('#embedded-email').value`)));
     check('never ticks the terms checkbox', await form.evaluate(CHECKED('input[name="terms"]')) === false);
     check('marks filled fields for review', Boolean(await form.until(`document.querySelector('#name').dataset.jaaFieldId`)));
+    const finalToast = await form.until(`${TOAST}?.querySelector('.card:not(.pending) .review:not([hidden])') && ${TOAST}.querySelector('.note').textContent`, 40_000);
+    check('replaces it with the final result and says nothing was submitted', /Nothing was submitted/.test(finalToast ?? ''), `Note was "${finalToast}"`);
+    await form.evaluate(`${TOAST}.querySelector('.review').click()`);
+    const focused = await form.until(`document.activeElement?.dataset?.jaaReview`, 3000);
+    check('jumps to a field that needs review from the toast', focused === 'missing' || focused === 'uncertain', `Focused field was "${focused}"`);
 
     console.log('Multi-step wizard');
     const wizard = await browser.open(`${site}/test-wizard.html`);

@@ -1,6 +1,6 @@
 /// <reference types="vite/client" />
 import { describe, expect, it } from 'vitest';
-import { fillToastText } from '../services/toast';
+import { fillToastChips, fillToastText } from '../services/toast';
 
 const sources = {
   ...import.meta.glob('../services/tab-bridge.ts', { query: '?raw', import: 'default', eager: true }),
@@ -31,6 +31,14 @@ describe('fill toast', () => {
   it('handles a page without fields', () => {
     expect(fillToastText({ filled: 0, missing: 0, uncertain: 0, skipped: 0, total: 0 }))
       .toEqual({ title: 'No form fields detected', detail: 'Open the job application form and try again.' });
+  });
+
+  it('shows counts as chips and leaves out zeros', () => {
+    expect(fillToastChips({ filled: 5, missing: 1, uncertain: 2, skipped: 3, total: 11 })).toEqual([
+      { tone: 'ok', label: '5 filled' }, { tone: 'warn', label: '3 to review' }, { tone: 'muted', label: '3 left for you' },
+    ]);
+    expect(fillToastChips({ filled: 4, missing: 0, uncertain: 0, skipped: 0, total: 4 })).toEqual([{ tone: 'ok', label: '4 filled' }]);
+    expect(fillToastChips({ filled: 0, missing: 0, uncertain: 0, skipped: 0, total: 0 })).toEqual([]);
   });
 
   it('is wired through the content script and tab bridge', () => {

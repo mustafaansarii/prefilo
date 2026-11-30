@@ -4,6 +4,7 @@ import { chooseOption, coerceValue, isPlaceholderOption, matchField, pickAiOptio
 import { isNeverAi, isNeverFill } from './sensitive';
 import { applyCheckboxGroup, formatGroupValue, GROUP_SEPARATOR, parseGroupValue } from './checkbox-group';
 import { readJobContext } from './job-context';
+import { showFillToast } from './toast';
 import { comboBoxOptionNodes, comboBoxOptions, detectFields, readPageText, readValue } from './form-detector';
 import type {
   AiAnswersResponse, AiField, DetectedField, FieldEdit, FillReport, FillResultField, FormChecks, FormIssue, JobContext,
@@ -57,7 +58,14 @@ export async function autofillPage(
       continue;
     }
     await fillOne(field, match, resume, results, options.onlyEmpty);
+    // The count climbs as fields are filled, so the user sees progress within a second.
+    showProgress(results, 'Filling this form…');
   }
+
+  const LATE_FIELDS = 'Checking for fields that appear late…';
+  showProgress(results, pending.length
+    ? `AI is answering ${pending.length} question${pending.length === 1 ? '' : 's'}…`
+    : LATE_FIELDS);
 
   if (pending.length) {
     await primeComboBoxOptions(pending);
@@ -65,6 +73,7 @@ export async function autofillPage(
     for (const field of pending) {
       await fillOne(field, aiMatch(field, ai.answers[field.id] ?? '', ai.error, ai.estimated?.includes(field.id)), resume, results, options.onlyEmpty);
     }
+    showProgress(results, LATE_FIELDS);
   }
 
   await watchForNewFields(fields, profile, includeResume, resume, useAi, answers, job, pageText, results, options.onlyEmpty);
@@ -177,6 +186,21 @@ async function fillOne(
   highlight(field, result.status);
   // Estimated AI values are filled but outlined amber so they stand out.
   if (accepted && reason.startsWith(ESTIMATED_NOTE)) field.element.dataset.jaaReview = 'uncertain';
+}
+
+/**
+ * Tell the user what was filled as soon as the top page has values, instead of
+ * after every frame has finished. The background worker later replaces this
+ * with the final counts for all frames.
+ */
+function showProgress(results: FillResultField[], note: string): void {
+  if (typeof window === 'undefined' || window.top !== window) return;
+  const count = (status: FillResultField['status']) => results.filter((result) => result.status === status).length;
+  const filled = count('filled');
+  if (!filled) return;
+  showFillToast({
+    filled, missing: count('missing'), uncertain: count('uncertain'), skipped: count('skipped'), total: results.length,
+  }, { pending: true, note });
 }
 
 /** A real answer already on the page, not a prompt or an empty placeholder. */
