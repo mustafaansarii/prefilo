@@ -111,7 +111,7 @@ export function ApplicationTracker({ applications, profile, settings, resumeText
                 type="button"
                 aria-pressed={filter === key}
                 onClick={() => setFilter(key)}
-                className={`rounded-full border px-3 py-1.5 text-[11px] font-semibold transition-colors ${filter === key ? 'border-brand-500 bg-brand-600 text-white' : 'border-slate-200 bg-white text-slate-600 hover:border-brand-200 hover:text-brand-700'}`}
+                className={`rounded-full border px-3 py-1.5 text-[11px] font-semibold transition-colors ${filter === key ? 'border-transparent aurora-fill shadow-sm' : 'border-brand-200/80 bg-white/90 text-ink-700 hover:border-brand-300 hover:bg-brand-50 hover:text-brand-700'}`}
               >
                 {label} <span className="tabular-nums opacity-70">{total}</span>
               </button>
@@ -122,11 +122,11 @@ export function ApplicationTracker({ applications, profile, settings, resumeText
 
           <div className="space-y-3">
             {visible.map((application) => (
-              <div key={application.id} className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4">
+              <div key={application.id} className="inset p-4 sm:p-5">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <p className="truncate text-sm font-semibold text-slate-900">
+                      <p className="truncate text-sm font-bold text-ink-900">
                         {application.position || 'Application'} {application.company && <span className="font-medium text-slate-500">at {application.company}</span>}
                       </p>
                       <Badge tone={STATUS_TONE[application.status]}>{statusLabel(application.status)}</Badge>
@@ -143,7 +143,7 @@ export function ApplicationTracker({ applications, profile, settings, resumeText
                       id={`status-${application.id}`}
                       value={stage(application.status)}
                       onChange={(event) => void patch(application.id, { status: event.target.value as ApplicationStatus })}
-                      className="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-ink-700 outline-none transition-colors hover:border-brand-200 focus:border-brand-400 focus:ring-2 focus:ring-brand-100"
+                      className="field w-auto rounded-full px-3 py-1.5 text-xs font-semibold"
                     >
                       {TRACKER_STATUSES.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
                     </select>
@@ -198,7 +198,7 @@ export function ApplicationTracker({ applications, profile, settings, resumeText
                     <p className="text-[11px] text-slate-600"><span className="font-medium">Page:</span> {application.context?.pageTitle || application.position || '—'}</p>
                     <p className="text-[11px] text-slate-600"><span className="font-medium">Check:</span> {application.context?.checksSummary || 'No blocking native-browser issues found.'}</p>
                     {application.jobDescription && (
-                      <p className="whitespace-pre-wrap rounded-lg bg-white p-2 text-[11px] leading-relaxed text-slate-600">
+                      <p className="whitespace-pre-wrap rounded-2xl bg-white/80 p-3 text-[11px] leading-relaxed text-slate-600">
                         <span className="font-medium">Job description:</span> {application.jobDescription}
                       </p>
                     )}

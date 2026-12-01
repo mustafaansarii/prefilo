@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import {
-  AlertTriangle, CheckCircle2, Clipboard, ExternalLink, FileText, LoaderCircle, LockKeyhole, MessageCircle, MousePointerClick, Settings2, WandSparkles, XCircle,
+  AlertTriangle, CheckCircle2, Clipboard, ExternalLink, FileText, LoaderCircle, MessageCircle, MousePointerClick, Settings2, WandSparkles, XCircle,
 } from 'lucide-react';
 import '../../styles.css';
-import { Badge, Button, Progress } from '../../components/ui';
+import { Button, Progress, Switch } from '../../components/ui';
 import { getSettings, listResumes, loadProfile, updateSettings } from '../../storage/db';
 import { autoFillBlockedOn, setSiteBlocked, siteHost } from '../../services/site-rules';
 import { clearPageHighlights, runOnActiveTab } from '../../services/tab-bridge';
@@ -124,30 +124,30 @@ function Popup() {
   const siteBlocked = Boolean(page && autoFillBlockedOn(page.url, { autoFillBlockedSites: blockedSites }));
 
   return (
-    <div className="w-[380px] bg-[#f7f9fc]">
-      <header className="flex items-center justify-between border-b border-slate-200/80 bg-white px-4 py-3">
+    <div className="w-[380px]">
+      <header className="flex items-center justify-between border-b border-white/70 bg-white/60 px-4 py-3 backdrop-blur-xl">
         <div className="flex items-center gap-2.5">
-          <img src="/icons/icon-32.png" alt="" className="h-9 w-9 rounded-xl shadow-sm" />
+          <img src="/icons/icon-48.png" alt="" className="h-9 w-9 rounded-xl shadow-md shadow-brand-500/30" />
           <div>
-            <p className="text-[13px] font-bold leading-tight tracking-tight text-ink-900">Prefilo</p>
-            <p className="text-[10px] text-slate-500">Your private application co-pilot</p>
+            <p className="text-sm font-bold leading-tight tracking-tight text-ink-900">Prefilo</p>
+            <p className="text-[10px] text-ink-500">Your private application co-pilot</p>
           </div>
         </div>
-        <Button variant="ghost" size="sm" aria-label="Open dashboard" onClick={() => openDashboard()} className="h-8 w-8 rounded-full p-0">
-          <Settings2 size={16} />
+        <Button variant="secondary" size="sm" aria-label="Open dashboard" title="Open dashboard" onClick={() => openDashboard()} className="h-8 w-8 px-0! py-0!">
+          <Settings2 size={15} />
         </Button>
       </header>
 
       <main className="scroll-thin max-h-[560px] space-y-3 overflow-y-auto px-3 py-3">
-        <section className="hero-surface relative overflow-hidden rounded-3xl p-4 text-white shadow-lg">
+        <section className="hero-surface relative overflow-hidden rounded-[26px] p-4 text-white shadow-lg shadow-brand-700/25">
           <div className="hero-rings pointer-events-none absolute inset-0" />
           <div className="relative">
             <div className="flex items-center justify-between gap-2">
-              <span className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-white/70">
-                <span className="live-dot h-1.5 w-1.5 rounded-full bg-emerald-400" /> Current page
+              <span className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-white/80">
+                <span className="live-dot h-1.5 w-1.5 rounded-full bg-emerald-300" /> Current page
               </span>
               {page && (
-                <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${page.supported ? 'bg-white/15 text-white' : 'bg-red-500/25 text-red-100'}`}>
+                <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${page.supported ? 'bg-white/20 text-white' : 'bg-white text-red-700'}`}>
                   {page.supported ? 'Supported' : 'Unsupported'}
                 </span>
               )}
@@ -155,27 +155,27 @@ function Popup() {
             <p className="mt-1.5 truncate text-[15px] font-semibold tracking-tight">{page?.host ?? 'Detecting…'}</p>
 
             {report ? (
-              <div className="mt-3 rounded-2xl bg-white/10 p-3 backdrop-blur-sm">
+              <div className="mt-3 rounded-2xl border border-white/25 bg-white/15 p-3 backdrop-blur-sm">
                 <div className="flex items-end justify-between gap-2">
                   <div>
-                    <p className="text-[10px] font-medium uppercase tracking-wider text-white/60">Last fill</p>
-                    <p className="mt-0.5 text-[11px] text-white/75">Review before you submit</p>
+                    <p className="text-[10px] font-medium uppercase tracking-wider text-white/75">Last fill</p>
+                    <p className="mt-0.5 text-[11px] text-white/85">Review before you submit</p>
                   </div>
                   <p className="text-2xl font-bold leading-none tabular-nums">
-                    {report.counts.filled}<span className="text-sm font-medium text-white/60">/{report.fields.length}</span>
+                    {report.counts.filled}<span className="text-sm font-medium text-white/75">/{report.fields.length}</span>
                   </p>
                 </div>
-                <div className="track mt-2.5 h-1.5 bg-white/20">
+                <div className="mt-2.5 h-1.5 overflow-hidden rounded-full bg-white/25">
                   <div className="h-full rounded-full bg-white transition-all duration-500" style={{ width: `${report.fields.length ? Math.round(report.counts.filled / report.fields.length * 100) : 0}%` }} />
                 </div>
-                <div className="mt-2 flex flex-wrap gap-x-3 gap-y-0.5 text-[10px] text-white/75">
+                <div className="mt-2 flex flex-wrap gap-x-3 gap-y-0.5 text-[10px] text-white/85">
                   <span>{report.counts.filled} filled</span>
                   <span>{report.counts.missing + report.counts.uncertain} to review</span>
                   <span>{report.counts.skipped} manual</span>
                 </div>
               </div>
             ) : (
-              <p className="mt-2 max-w-[300px] text-[11px] leading-relaxed text-white/75">
+              <p className="mt-2 max-w-[300px] text-[11px] leading-relaxed text-white/85">
                 {autoFill && siteBlocked
                   ? 'Auto-fill is off for this site. Press Fill when you are ready, review every answer, then submit it yourself.'
                   : autoFill
@@ -184,23 +184,23 @@ function Popup() {
               </p>
             )}
 
-            <Button size="lg" className="mt-3 w-full" disabled={!ready || busy} onClick={() => void fill()}>
+            <Button variant="light" size="lg" className="mt-3.5 w-full" disabled={!ready || busy} onClick={() => void fill()}>
               {busy ? <LoaderCircle size={16} className="animate-spin" /> : <WandSparkles size={16} />}
               {busy ? 'Filling…' : 'Fill this form now'}
             </Button>
-            <p className="mt-2 text-center text-[10px] text-white/55">
-              or press <kbd className="rounded bg-white/15 px-1.5 py-0.5 font-semibold text-white/85">Alt</kbd> + <kbd className="rounded bg-white/15 px-1.5 py-0.5 font-semibold text-white/85">F</kbd> on the page
+            <p className="mt-2.5 text-center text-[10px] text-white/75">
+              or press <kbd className="rounded-md bg-white/20 px-1.5 py-0.5 font-semibold text-white">Alt</kbd> + <kbd className="rounded-md bg-white/20 px-1.5 py-0.5 font-semibold text-white">F</kbd> on the page
             </p>
           </div>
         </section>
 
-        <div className="surface grid grid-cols-3 divide-x divide-slate-100 rounded-2xl">
+        <div className="surface grid grid-cols-3 divide-x divide-brand-100 rounded-3xl">
           <MiniStat label="Profile" value={profile?.contact.fullName?.split(' ')[0] ?? 'Missing'} ok={Boolean(profile?.contact.fullName)} />
           <MiniStat label="CV" value={resume ? 'Stored' : 'None'} ok={Boolean(resume)} />
           <MiniStat label="AI" value={aiEnabled ? 'On' : 'Off'} ok={aiEnabled} />
         </div>
 
-        <div className="surface divide-y divide-slate-100 rounded-2xl">
+        <div className="surface divide-y divide-brand-100 rounded-3xl">
           <SwitchRow
             label="Auto-fill job forms"
             description={autoFill ? 'Fills detected job forms when they load.' : 'Off everywhere. Use the Fill button or Alt + F.'}
@@ -215,26 +215,27 @@ function Popup() {
               onChange={(on) => void toggleSite(on)}
             />
           )}
-          {reloadHint && <p className="px-3 py-2 text-[10px] leading-snug text-slate-500">Reload the page for auto-fill to start on it.</p>}
+          {reloadHint && <p className="px-4 py-2 text-[10px] leading-snug text-slate-500">Reload the page for auto-fill to start on it.</p>}
         </div>
 
         {!ready && (
-          <p className="rounded-xl bg-amber-50 px-3 py-2 text-[11px] leading-snug text-amber-800">
+          <p role="status" className="rounded-2xl border border-amber-200/80 bg-amber-50/90 px-3.5 py-2.5 text-[11px] leading-snug text-amber-900">
             Open an http(s) job page and add your name in the dashboard first.
           </p>
         )}
-        {error && <p className="rounded-xl bg-red-50 px-3 py-2 text-[11px] leading-snug text-red-700">{error}</p>}
+        {error && <p role="alert" className="rounded-2xl border border-red-200/80 bg-red-50/90 px-3.5 py-2.5 text-[11px] leading-snug text-red-700">{error}</p>}
 
         {report && <ReviewPanel report={report} onClear={() => void clear()} onAsk={askAboutField} />}
 
         <section className="surface overflow-hidden rounded-3xl">
           <button
             type="button"
-            className="flex w-full items-center justify-between gap-2 px-4 py-3 text-left transition-colors hover:bg-slate-50"
+            aria-expanded={chatOpen}
+            className="flex w-full items-center justify-between gap-2 px-4 py-3 text-left transition-colors hover:bg-white/70 focus:outline-none focus-visible:bg-white/70"
             onClick={() => setChatOpen((open) => !open)}
           >
             <span className="flex items-center gap-2.5">
-              <span className="rounded-xl bg-gradient-to-br from-brand-100 to-brand-50 p-2 text-brand-700"><MessageCircle size={15} /></span>
+              <span className="orb h-9 w-9"><MessageCircle size={15} /></span>
               <span>
                 <span className="block text-xs font-bold text-ink-900">Ask about this form</span>
                 <span className="block text-[10px] text-slate-500">{chat.length ? `${chat.length} messages` : 'Local help, always available'}</span>
@@ -243,7 +244,7 @@ function Popup() {
             <span className="text-[11px] font-semibold text-brand-700">{chatOpen ? 'Hide' : 'Open'}</span>
           </button>
           {chatOpen && (
-            <div className="border-t border-slate-100 bg-slate-50/60 p-3">
+            <div className="border-t border-brand-100 p-3">
               <div className="mb-2 flex flex-wrap gap-1.5">
                 {[
                   'How do I fix blocking issues?',
@@ -254,14 +255,14 @@ function Popup() {
                   <button
                     key={prompt}
                     type="button"
-                    className="rounded-full border border-slate-200 bg-white px-2.5 py-1 text-[10px] font-medium text-slate-600 transition-colors hover:border-brand-200 hover:text-brand-700"
+                    className="rounded-full border border-brand-200/80 bg-white/90 px-2.5 py-1 text-[10px] font-medium text-ink-700 transition-colors hover:border-brand-300 hover:bg-brand-50 hover:text-brand-700"
                     onClick={() => void askAssistant(prompt)}
                   >
                     {prompt}
                   </button>
                 ))}
               </div>
-              <div className="scroll-thin max-h-52 space-y-2 overflow-y-auto rounded-2xl bg-white p-2.5 shadow-inner">
+              <div className="inset scroll-thin max-h-52 space-y-2 overflow-y-auto p-2.5">
                 {chat.length === 0 && (
                   <p className="px-1 py-1 text-[10px] leading-relaxed text-slate-500">
                     Ask why a field was skipped, what to fix, or ask me to rewrite an ordinary answer. I never fill secrets or press Submit.
@@ -271,7 +272,7 @@ function Popup() {
                   <div
                     key={`${message.role}-${index}`}
                     className={`fade-up whitespace-pre-wrap rounded-2xl px-2.5 py-2 text-[10px] leading-relaxed ${
-                      message.role === 'user' ? 'ml-8 bg-brand-600 text-white' : 'mr-8 bg-slate-100 text-ink-700'
+                      message.role === 'user' ? 'aurora-fill ml-8' : 'mr-8 bg-brand-50 text-ink-700'
                     }`}
                   >
                     {message.text}
@@ -282,7 +283,8 @@ function Popup() {
               {chatError && <p className="mt-2 text-[10px] leading-snug text-amber-700">{chatError}</p>}
               <div className="mt-2 flex gap-1.5">
                 <input
-                  className="min-w-0 flex-1 rounded-full border border-slate-200 bg-white px-3 py-2 text-[11px] outline-none transition-colors focus:border-brand-400 focus:ring-2 focus:ring-brand-100"
+                  aria-label="Ask a question about this form"
+                  className="field field-accent min-w-0 flex-1 rounded-full px-3.5 py-2 text-[11px]"
                   value={chatInput}
                   placeholder="Ask a question…"
                   onChange={(event) => setChatInput(event.target.value)}
@@ -290,7 +292,7 @@ function Popup() {
                 />
                 <Button size="sm" disabled={chatBusy || !chatInput.trim()} onClick={() => void askAssistant(chatInput)}>Ask</Button>
               </div>
-              <p className="mt-2 px-1 text-[9px] leading-snug text-slate-400">
+              <p className="mt-2 px-1 text-[9px] leading-snug text-slate-500">
                 {aiEnabled
                   ? 'AI answers go directly to your configured provider. Nothing is stored in a cloud.'
                   : 'Local diagnostics are on. Enable AI in the dashboard for tailored explanations.'}
@@ -304,8 +306,8 @@ function Popup() {
           <Button variant="secondary" size="sm" onClick={() => openDashboard('#cv')}><FileText size={14} /> Upload CV</Button>
         </div>
 
-        <div className="flex items-start gap-2.5 rounded-2xl border border-amber-100 bg-amber-50/70 px-3 py-2.5 text-[11px] leading-snug text-amber-900">
-          <MousePointerClick size={14} className="mt-0.5 shrink-0" />
+        <div className="surface flex items-start gap-2.5 rounded-3xl px-3.5 py-3 text-[11px] leading-snug text-ink-700">
+          <MousePointerClick size={14} className="mt-0.5 shrink-0 text-brand-600" />
           <span>Colored outlines show what was filled. Review everything and <strong>submit manually</strong> — this extension never presses Submit.</span>
         </div>
       </main>
@@ -320,21 +322,12 @@ function SwitchRow({ label, description, checked, onChange }: {
   onChange: (checked: boolean) => void;
 }) {
   return (
-    <div className="flex items-center justify-between gap-3 px-3 py-2.5">
+    <div className="flex items-center justify-between gap-3 px-4 py-3">
       <div className="min-w-0">
-        <p className="truncate text-[11px] font-semibold text-ink-900">{label}</p>
-        <p className="text-[10px] leading-snug text-slate-500">{description}</p>
+        <p className="truncate text-xs font-semibold text-ink-900">{label}</p>
+        <p className="mt-0.5 text-[10px] leading-snug text-slate-500">{description}</p>
       </div>
-      <button
-        type="button"
-        role="switch"
-        aria-checked={checked}
-        aria-label={label}
-        onClick={() => onChange(!checked)}
-        className={`relative h-5 w-9 shrink-0 rounded-full transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-400 ${checked ? 'bg-brand-600' : 'bg-slate-300'}`}
-      >
-        <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-all ${checked ? 'left-[18px]' : 'left-0.5'}`} />
-      </button>
+      <Switch checked={checked} onChange={onChange} label={label} />
     </div>
   );
 }
@@ -342,8 +335,11 @@ function SwitchRow({ label, description, checked, onChange }: {
 function MiniStat({ label, value, ok }: { label: string; value: string; ok: boolean }) {
   return (
     <div className="px-3 py-3 text-center">
-      <p className="text-[9px] font-semibold uppercase tracking-wider text-slate-400">{label}</p>
-      <p className={`mt-1 truncate text-xs font-bold ${ok ? 'text-ink-900' : 'text-slate-400'}`} title={value}>{value}</p>
+      <p className="text-[9px] font-semibold uppercase tracking-wider text-slate-500">{label}</p>
+      <p className={`mt-1 flex items-center justify-center gap-1.5 text-xs font-bold ${ok ? 'text-ink-900' : 'text-slate-500'}`} title={value}>
+        <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${ok ? 'bg-emerald-500' : 'bg-slate-300'}`} />
+        <span className="truncate">{value}</span>
+      </p>
     </div>
   );
 }
@@ -383,7 +379,7 @@ function ReviewPanel({ report, onClear, onAsk }: { report: FillReport; onClear: 
 
   return (
     <section className="surface fade-up overflow-hidden rounded-3xl">
-      <div className="flex items-center justify-between gap-2 border-b border-slate-100 px-4 py-3">
+      <div className="flex items-center justify-between gap-2 border-b border-brand-100 px-4 py-3">
         <div>
           <p className="text-xs font-bold text-ink-900">Review</p>
           <p className="text-[10px] text-slate-500">{report.fields.length} fields detected</p>
@@ -392,7 +388,7 @@ function ReviewPanel({ report, onClear, onAsk }: { report: FillReport; onClear: 
       </div>
 
       {checks && (
-        <div className={`border-b px-4 py-3 ${checks.ready ? 'bg-emerald-50/70' : 'bg-red-50/70'}`}>
+        <div className={`border-b border-brand-100 px-4 py-3 ${checks.ready ? 'bg-emerald-50/70' : 'bg-red-50/70'}`}>
           <div className="flex items-start gap-2">
             {checks.ready
               ? <CheckCircle2 size={15} className="mt-0.5 shrink-0 text-emerald-700" />
@@ -435,7 +431,7 @@ function ReviewPanel({ report, onClear, onAsk }: { report: FillReport; onClear: 
             ['slate', 'Manual', report.counts.skipped],
           ] as const).map(([tone, label, count]) => (
             <div key={label} className={`rounded-xl px-1 py-2 text-center ${
-              tone === 'green' ? 'bg-emerald-50' : tone === 'red' ? 'bg-red-50' : tone === 'amber' ? 'bg-amber-50' : 'bg-slate-100'
+              tone === 'green' ? 'bg-emerald-50' : tone === 'red' ? 'bg-red-50' : tone === 'amber' ? 'bg-amber-50' : 'bg-brand-50'
             }`}>
               <p className="text-sm font-bold tabular-nums text-ink-900">{count}</p>
               <p className="text-[9px] font-medium text-slate-500">{label}</p>
@@ -444,20 +440,20 @@ function ReviewPanel({ report, onClear, onAsk }: { report: FillReport; onClear: 
         </div>
       </div>
 
-      <div className="scroll-thin max-h-80 space-y-2.5 overflow-y-auto border-t border-slate-100 p-2.5">
+      <div className="scroll-thin max-h-80 space-y-2.5 overflow-y-auto border-t border-brand-100 p-2.5">
         {report.fields.length === 0 && <p className="p-3 text-center text-[11px] text-slate-500">No form fields detected on this page.</p>}
         {sourceGroups.map((group) => {
           const fields = report.fields.filter((field) => groupFor(field) === group.key);
           if (!fields.length) return null;
           return (
             <div key={group.key}>
-              <p className="px-1.5 pb-1.5 text-[9px] font-bold uppercase tracking-widest text-slate-400">{group.label}</p>
+              <p className="px-1.5 pb-1.5 text-[9px] font-bold uppercase tracking-widest text-slate-500">{group.label} · {fields.length}</p>
               <div className="space-y-1.5">
                 {fields.map((field) => {
                   const Icon = field.status === 'filled' ? CheckCircle2 : field.status === 'skipped' ? XCircle : AlertTriangle;
                   const iconClass = field.status === 'filled' ? 'text-emerald-600' : field.status === 'missing' ? 'text-red-600' : field.status === 'skipped' ? 'text-slate-400' : 'text-amber-600';
                   return (
-                    <div key={field.id} className="rounded-2xl border border-slate-100 bg-white px-2.5 py-2 transition-colors hover:border-brand-200">
+                    <div key={field.id} className="inset px-3 py-2 transition-colors hover:border-brand-300">
                       <div className="flex items-start gap-2">
                         <Icon size={13} className={`mt-0.5 shrink-0 ${iconClass}`} />
                         <div className="min-w-0 flex-1">
@@ -483,7 +479,7 @@ function ReviewPanel({ report, onClear, onAsk }: { report: FillReport; onClear: 
           );
         })}
       </div>
-      <div className="flex items-center gap-1.5 border-t border-slate-100 px-4 py-2.5 text-[10px] text-slate-500">
+      <div className="flex items-center gap-1.5 border-t border-brand-100 px-4 py-2.5 text-[10px] text-slate-500">
         <ExternalLink size={11} /> Review the page itself — outlines mark green / amber / red fields.
       </div>
     </section>

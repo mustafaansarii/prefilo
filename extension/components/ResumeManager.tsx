@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { CheckCircle2, Download, FileJson2, FileText, LoaderCircle, Sparkles, Trash2, UploadCloud } from 'lucide-react';
-import { Badge, Button, Card, EmptyState } from './ui';
+import { Badge, Button, Card } from './ui';
 import { extractCvText } from '../services/cv-text';
 import { parseProfileFromText } from '../services/cv-parser';
 import { extractProfileWithAi } from '../services/cv-ai';
@@ -90,15 +90,15 @@ export function ResumeManager({ resume, profile, settings, onUploaded, onRemoved
   }
 
   return (
-    <div className="space-y-5">
+    <div className="fade-up space-y-5">
       <Card title="Your CV" description="One active CV is kept. The original file and its structured JSON are both stored on this device." icon={<FileText size={18} />}>
-        {resume ? (
-          <div className="rounded-xl border border-green-200 bg-green-50/60 p-4">
+        {resume && (
+          <div className="inset p-4 sm:p-5">
             <div className="flex items-start justify-between gap-3">
               <div className="flex items-start gap-3">
-                <div className="rounded-lg bg-white p-2 text-green-700"><FileText size={18} /></div>
+                <div className="orb h-10 w-10"><FileText size={18} /></div>
                 <div>
-                  <p className="text-sm font-semibold text-slate-900">{resume.fileName}</p>
+                  <p className="text-sm font-bold text-ink-900">{resume.fileName}</p>
                   <p className="mt-0.5 text-xs text-slate-500">{(resume.fileSize / 1024).toFixed(0)} KB · added {new Date(resume.createdAt).toLocaleString()}</p>
                   <p className="mt-1 text-[11px] text-slate-500">
                     JSON saved · {resume.parser === 'ai' ? <span className="font-medium text-brand-700">AI extracted</span> : 'local parser'} · original PDF kept
@@ -114,12 +114,6 @@ export function ResumeManager({ resume, profile, settings, onUploaded, onRemoved
               <Button size="sm" variant="danger" onClick={() => { onRemoved(); setResult(null); }}><Trash2 size={14} /> Remove</Button>
             </div>
           </div>
-        ) : (
-          <EmptyState
-            icon={<UploadCloud size={28} />}
-            title="No CV uploaded"
-            description="Upload a PDF resume and we will extract your details locally. Nothing is uploaded to a server."
-          />
         )}
 
         <div
@@ -130,7 +124,7 @@ export function ResumeManager({ resume, profile, settings, onUploaded, onRemoved
             setDragging(false);
             void handleFile(event.dataTransfer.files[0]);
           }}
-          className={`mt-4 rounded-xl border-2 border-dashed p-6 text-center transition-colors ${dragging ? 'border-brand-500 bg-brand-50' : 'border-slate-300 bg-slate-50'}`}
+          className={`rounded-3xl border-2 border-dashed text-center ${resume ? 'mt-4 p-6' : 'px-6 py-10'} transition-colors ${dragging ? 'border-brand-500 bg-brand-100/70' : 'border-brand-200 bg-white/50 hover:border-brand-300'}`}
         >
           <input
             ref={inputRef}
@@ -139,9 +133,18 @@ export function ResumeManager({ resume, profile, settings, onUploaded, onRemoved
             className="hidden"
             onChange={(event) => void handleFile(event.target.files?.[0])}
           />
-          <Button variant="secondary" disabled={busy} onClick={() => inputRef.current?.click()}>
+          {!resume && (
+            <>
+              <div className="orb mx-auto mb-4 h-14 w-14"><UploadCloud size={26} /></div>
+              <p className="text-sm font-bold text-ink-900">No CV uploaded yet</p>
+              <p className="mx-auto mb-5 mt-1.5 max-w-sm text-xs leading-relaxed text-slate-500">
+                Your details are extracted on this device. Nothing is uploaded to a server.
+              </p>
+            </>
+          )}
+          <Button variant={resume ? 'secondary' : 'primary'} disabled={busy} onClick={() => inputRef.current?.click()}>
             {busy ? <LoaderCircle size={15} className="animate-spin" /> : <UploadCloud size={15} />}
-            {busy ? 'Reading CV…' : 'Choose a PDF or DOCX'}
+            {busy ? 'Reading CV…' : resume ? 'Upload a different CV' : 'Choose a PDF or DOCX'}
           </Button>
           <p className="mt-2 text-[11px] text-slate-500">or drag and drop here · PDF, DOCX or TXT · max 15 MB</p>
         </div>
@@ -161,7 +164,7 @@ export function ResumeManager({ resume, profile, settings, onUploaded, onRemoved
             <Stat label="Text characters" value={String(result.rawText.length)} />
           </div>
           {result.warnings.length > 0 && (
-            <div className="mt-4 rounded-lg bg-amber-50 p-3">
+            <div className="mt-4 rounded-2xl border border-amber-200/80 bg-amber-50/80 p-4">
               <p className="text-xs font-semibold text-amber-800">Needs your attention</p>
               <ul className="mt-1 space-y-1 text-[11px] text-amber-700">
                 {result.warnings.map((warning) => <li key={`${warning.section}-${warning.message}`}>• {warning.message}</li>)}
@@ -170,7 +173,7 @@ export function ResumeManager({ resume, profile, settings, onUploaded, onRemoved
           )}
           <details className="mt-4">
             <summary className="cursor-pointer text-xs font-medium text-slate-600">View extracted raw text</summary>
-            <pre className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap rounded-lg bg-slate-900 p-3 text-[10px] leading-relaxed text-slate-200">{result.rawText}</pre>
+            <pre className="scroll-thin mt-2 max-h-64 overflow-auto whitespace-pre-wrap rounded-2xl bg-ink-900 p-4 text-[10px] leading-relaxed text-brand-100">{result.rawText}</pre>
           </details>
         </Card>
       )}
@@ -180,9 +183,9 @@ export function ResumeManager({ resume, profile, settings, onUploaded, onRemoved
 
 function Stat({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
-      <p className="text-[11px] uppercase tracking-wide text-slate-500">{label}</p>
-      <p className="mt-1 truncate text-sm font-semibold text-slate-800" title={value}>{value || '—'}</p>
+    <div className="inset p-3.5">
+      <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">{label}</p>
+      <p className="mt-1 truncate text-sm font-bold text-ink-900" title={value}>{value || '—'}</p>
     </div>
   );
 }

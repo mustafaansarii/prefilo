@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
-  ArrowRight, BadgeCheck, Download, ExternalLink, FileText, History, LoaderCircle, LockKeyhole, RefreshCw, RotateCcw, ShieldCheck, Sparkles, Upload, UserRound, X, Zap,
+  ArrowRight, BadgeCheck, Download, ExternalLink, FileText, History, LoaderCircle, LockKeyhole, RefreshCw, RotateCcw, ShieldCheck, Sparkles, Trash2, Upload, UserRound, X, Zap,
 } from 'lucide-react';
-import { Badge, Button, Card, EmptyState, TextAreaField, Toast, Toggle } from './ui';
+import { Badge, Button, Card, EmptyState, Notice, TextAreaField, Toast, Toggle } from './ui';
 import { AiProviderSettings } from './AiProviderSettings';
 import { ApplicationTracker } from './ApplicationTracker';
 import { ProfileEditor } from './ProfileEditor';
@@ -207,13 +207,13 @@ export function Dashboard() {
 
   return (
     <div className="min-h-screen">
-      <header className="sticky top-0 z-20 border-b border-slate-200/70 bg-white/85 backdrop-blur-xl">
-        <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-6 py-4">
+      <header className="sticky top-0 z-20 border-b border-white/70 bg-white/60 backdrop-blur-xl">
+        <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-6 py-3.5">
           <div className="flex items-center gap-3">
-            <img src="/icons/icon-48.png" alt="" className="h-11 w-11 rounded-2xl shadow-sm" />
+            <img src="/icons/icon-48.png" alt="" className="h-11 w-11 rounded-2xl shadow-md shadow-brand-500/30" />
             <div>
-              <h1 className="text-sm font-bold tracking-tight text-ink-900">Prefilo</h1>
-              <p className="text-[11px] text-slate-500">Private by default · you always submit manually</p>
+              <h1 className="text-base font-bold leading-tight tracking-tight text-ink-900">Prefilo</h1>
+              <p className="text-[11px] text-ink-500">Private by default · you always submit manually</p>
             </div>
           </div>
           <Badge tone="green"><LockKeyhole size={12} /> On this device only</Badge>
@@ -221,7 +221,7 @@ export function Dashboard() {
       </header>
 
       <div className="mx-auto max-w-5xl px-6 py-6">
-        <nav className="scroll-thin mb-6 flex gap-1 overflow-x-auto rounded-full border border-slate-200/80 bg-white p-1.5 shadow-sm">
+        <nav aria-label="Dashboard sections" className="surface scroll-thin mb-6 flex gap-1 overflow-x-auto rounded-full p-1.5">
           {([
             ['overview', 'Overview', <Zap size={15} key="overview" />],
             ['profile', 'Profile', <UserRound size={15} key="profile" />],
@@ -234,7 +234,8 @@ export function Dashboard() {
               key={key}
               type="button"
               onClick={() => go(key)}
-              className={`flex flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-full px-4 py-2 text-xs font-semibold transition-all ${tab === key ? 'bg-gradient-to-b from-brand-500 to-brand-700 text-white shadow-md' : 'text-slate-600 hover:bg-brand-50 hover:text-brand-700'}`}
+              aria-current={tab === key ? 'page' : undefined}
+              className={`flex flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-full px-4 py-2.5 text-xs font-semibold transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-400 ${tab === key ? 'aurora-fill cta-glow' : 'text-ink-500 hover:bg-brand-100/70 hover:text-brand-700'}`}
             >
               {icon} {label}
             </button>
@@ -242,7 +243,7 @@ export function Dashboard() {
         </nav>
 
         {settings?.checkForUpdates && isNewer(settings.updateInfo, version) && (
-          <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-brand-200 bg-brand-50 px-4 py-3 text-xs text-brand-900">
+          <div className="surface mb-6 flex flex-wrap items-center justify-between gap-3 rounded-full px-5 py-3 text-xs text-brand-900">
             <span><strong>Version {settings.updateInfo!.latest} is available.</strong> You have {version}. Download it and reload the extension to update.</span>
             <a href={settings.updateInfo!.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-semibold text-brand-700 hover:underline">
               Open release <ExternalLink size={12} />
@@ -251,21 +252,21 @@ export function Dashboard() {
         )}
 
         {!ready ? (
-          <p className="text-sm text-slate-500">Loading your local data…</p>
+          <p className="surface rounded-full px-5 py-3 text-center text-sm text-ink-500">Loading your local data…</p>
         ) : tab === 'overview' ? (
           <div className="fade-up space-y-5">
-            <section className="hero-surface relative overflow-hidden rounded-3xl p-6 text-white shadow-xl sm:p-8">
+            <section className="hero-surface relative overflow-hidden rounded-[32px] p-6 text-white shadow-xl shadow-brand-700/25 sm:p-9">
               <div className="hero-rings pointer-events-none absolute inset-0" />
               <div className="relative flex flex-col gap-7 sm:flex-row sm:items-center sm:justify-between">
                 <div className="max-w-xl">
-                  <p className="text-[10px] font-bold uppercase tracking-[.22em] text-white/60">Ready when you are</p>
+                  <p className="text-[10px] font-bold uppercase tracking-[.22em] text-white/70">Ready when you are</p>
                   <h2 className="mt-2 text-2xl font-bold leading-tight tracking-tight sm:text-3xl">Apply faster, without giving up control.</h2>
-                  <p className="mt-3 text-sm leading-relaxed text-white/75">
+                  <p className="mt-3 text-sm leading-relaxed text-white/85">
                     Your profile, CV and every answer stay in this browser. Job application forms fill automatically — review everything, then submit it yourself.
                   </p>
                   <div className="mt-5 flex flex-wrap gap-2">
-                    <Button size="sm" variant="secondary" onClick={() => go('cv')}><Upload size={14} /> {resume ? 'Replace CV' : 'Upload CV'}</Button>
-                    <Button size="sm" variant="secondary" onClick={() => go('profile')}><UserRound size={14} /> Edit profile</Button>
+                    <Button variant="light" onClick={() => go('cv')}><Upload size={14} /> {resume ? 'Replace CV' : 'Upload CV'}</Button>
+                    <Button className="border border-white/40 bg-white/15 text-white shadow-none backdrop-blur hover:bg-white/25" variant="ghost" onClick={() => go('profile')}><UserRound size={14} /> Edit profile</Button>
                   </div>
                 </div>
                 <ScoreRing value={score} />
@@ -306,9 +307,9 @@ export function Dashboard() {
                   ['2', 'Open a job form', 'It fills automatically when a job application is detected. Use the popup button or Alt + F to refill.'],
                   ['3', 'Review & submit', 'Check colored outlines, fix anything, and press the site’s Submit button yourself.'],
                 ].map(([number, title, text]) => (
-                  <div key={number} className="rounded-2xl border border-slate-100 bg-slate-50/70 p-4">
-                    <span className="flex h-7 w-7 items-center justify-center rounded-full bg-brand-100 text-xs font-bold text-brand-700">{number}</span>
-                    <p className="mt-3 text-sm font-semibold text-ink-900">{title}</p>
+                  <div key={number} className="inset p-4">
+                    <span className="orb h-8 w-8 text-xs font-bold">{number}</span>
+                    <p className="mt-3 text-sm font-bold text-ink-900">{title}</p>
                     <p className="mt-1 text-xs leading-relaxed text-slate-500">{text}</p>
                   </div>
                 ))}
@@ -352,14 +353,14 @@ export function Dashboard() {
             onToast={notify}
           />
         ) : tab === 'ai' ? (
-          <div className="space-y-5">
+          <div className="fade-up space-y-5">
             {policyNotes.length > 0 && (
-              <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+              <Notice>
                 <p className="font-semibold">Managed by your organization</p>
                 <ul className="mt-1 list-disc pl-4">
                   {policyNotes.map((note) => <li key={note}>{note}</li>)}
                 </ul>
-              </div>
+              </Notice>
             )}
             <Card
               title="AI answers (optional)"
@@ -396,9 +397,7 @@ export function Dashboard() {
               </div>
 
               {(settings!.aiApiKey && !settings!.aiEnabled) && (
-                <p className="mt-2 text-[11px] text-amber-700">
-                  Your API key is saved, but AI is OFF. Enable the toggle above to use it.
-                </p>
+                <Notice className="mt-3">Your API key is saved, but AI is off. Turn on the first switch above to use it.</Notice>
               )}
 
               <AiProviderSettings settings={settings!} onPatch={patchSettings} />
@@ -414,13 +413,13 @@ export function Dashboard() {
                 />
               </div>
 
-              <div className="mt-5 rounded-xl bg-amber-50 p-4 text-xs text-amber-800">
+              <Notice tone="brand" className="mt-5">
                 AI is only used for ordinary application questions and, if you switch it on above, one-time CV JSON extraction. It never answers passwords, OTPs, CAPTCHAs, legal consent or newsletter checkboxes, and it never submits a form. No chats or extracted data are stored outside this browser.
-              </div>
+              </Notice>
             </Card>
           </div>
         ) : tab === 'history' ? (
-          <div className="space-y-5">
+          <div className="fade-up space-y-5">
             <ApplicationTracker
               applications={applications}
               profile={profile!}
@@ -442,8 +441,8 @@ export function Dashboard() {
               ) : (
                 <div className="scroll-thin max-h-80 space-y-2 overflow-y-auto">
                   {answers.map((answer) => (
-                    <div key={answer.id} className="rounded-xl border border-slate-200 bg-slate-50 p-3">
-                      <p className="text-[11px] font-medium text-slate-800">{answer.label}</p>
+                    <div key={answer.id} className="inset p-3.5">
+                      <p className="text-[11px] font-semibold text-ink-900">{answer.label}</p>
                       <p className="mt-1 break-words text-[11px] text-slate-600">{answer.answer}</p>
                       <p className="mt-1 text-[10px] text-slate-400">Used {answer.uses}× · {answer.source}</p>
                     </div>
@@ -453,7 +452,7 @@ export function Dashboard() {
             </Card>
           </div>
         ) : (
-          <div className="space-y-5">
+          <div className="fade-up space-y-5">
             <Card title="Automatic filling" description="Choose whether detected job application forms fill as soon as they load." icon={<Zap size={18} />}>
               <Toggle
                 checked={settings!.autoFill}
@@ -461,8 +460,8 @@ export function Dashboard() {
                 description="Only runs on pages that look like job applications, only fills empty fields, and never submits. Turn it off to fill only from the popup button or Alt + F."
                 onChange={(checked) => void patchSettings({ autoFill: checked })}
               />
-              <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs text-slate-600">
-                <p className="font-medium text-slate-800">You can always refill manually:</p>
+              <div className="inset mt-4 p-4 text-xs text-slate-600">
+                <p className="font-semibold text-ink-900">You can always refill manually:</p>
                 <ul className="mt-2 space-y-1">
                   <li>• Open the toolbar popup and press <strong>Fill this form now</strong>.</li>
                   <li>• Or press <strong>Alt + F</strong> on the job application page.</li>
@@ -477,12 +476,12 @@ export function Dashboard() {
               ) : (
                 <ul className="flex flex-wrap gap-2">
                   {settings!.autoFillBlockedSites.map((site) => (
-                    <li key={site} className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 py-1 pl-3 pr-1 text-xs font-medium text-ink-700">
+                    <li key={site} className="inline-flex items-center gap-1.5 rounded-full bg-brand-100/80 py-1 pl-3 pr-1 text-xs font-semibold text-brand-800 ring-1 ring-brand-200/70">
                       {site}
                       <button
                         type="button"
                         aria-label={`Allow auto-fill on ${site}`}
-                        className="rounded-full p-1 text-slate-500 transition-colors hover:bg-slate-200 hover:text-ink-900"
+                        className="rounded-full p-1 text-brand-500 transition-colors hover:bg-brand-200 hover:text-brand-900"
                         onClick={() => void patchSettings({ autoFillBlockedSites: setSiteBlocked(settings!.autoFillBlockedSites, site, false) })}
                       >
                         <X size={12} />
@@ -518,7 +517,7 @@ export function Dashboard() {
             </Card>
 
             <Card title="Your data, your device" description="Profile and CV are stored in this browser's IndexedDB. There is no project server, account or analytics." icon={<ShieldCheck size={18} />}>
-              <ul className="space-y-2 text-xs text-slate-600">
+              <ul className="space-y-2 text-xs leading-relaxed text-slate-600">
                 <li>• Auto-fill reads and fills job application pages when they load if the toggle above is on. It only fills empty fields and never submits.</li>
                 <li>• It never clicks Submit, and it never collects passwords or OTPs.</li>
                 <li>• Legal consent, newsletter and similar checkboxes are always left for you.</li>
@@ -534,7 +533,7 @@ export function Dashboard() {
                 <Button variant="secondary" onClick={() => void restoreSample()}><RotateCcw size={15} /> Restore demo profile</Button>
                 <Button variant="secondary" onClick={() => void forgetAnswers()}><RotateCcw size={15} /> Forget remembered answers</Button>
                 <Button variant="secondary" onClick={() => void forgetHistory()}><RotateCcw size={15} /> Forget application history</Button>
-                <Button variant="danger" onClick={() => void clearAll()}><RotateCcw size={15} /> Delete all local data</Button>
+                <Button variant="danger" onClick={() => void clearAll()}><Trash2 size={15} /> Delete all local data</Button>
               </div>
             </Card>
           </div>
@@ -570,15 +569,15 @@ function ScoreRing({ value }: { value: number }) {
   return (
     <div className="relative mx-auto flex h-32 w-32 shrink-0 items-center justify-center">
       <svg viewBox="0 0 100 100" className="absolute inset-0 h-full w-full -rotate-90" aria-hidden="true">
-        <circle cx="50" cy="50" r={radius} fill="none" stroke="rgba(255,255,255,.16)" strokeWidth="8" />
+        <circle cx="50" cy="50" r={radius} fill="none" stroke="rgba(255,255,255,.22)" strokeWidth="8" />
         <circle
-          cx="50" cy="50" r={radius} fill="none" stroke="#8fb0ff" strokeWidth="8" strokeLinecap="round"
+          cx="50" cy="50" r={radius} fill="none" stroke="#ffffff" strokeWidth="8" strokeLinecap="round"
           strokeDasharray={circumference} strokeDashoffset={offset} className="transition-all duration-700"
         />
       </svg>
       <div className="relative text-center">
         <p className="text-2xl font-bold leading-none tabular-nums">{value}%</p>
-        <p className="mt-1 text-[9px] font-semibold uppercase tracking-widest text-white/65">Profile ready</p>
+        <p className="mt-1 text-[9px] font-semibold uppercase tracking-widest text-white/80">Profile ready</p>
       </div>
     </div>
   );
@@ -596,10 +595,10 @@ function OverviewCard({ icon, title, description, action, onClick, done }: {
     <button
       type="button"
       onClick={onClick}
-      className="surface surface-hover rounded-3xl p-5 text-left"
+      className="surface surface-hover rounded-[28px] p-5 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-400"
     >
       <div className="flex items-start justify-between gap-3">
-        <span className={`rounded-2xl p-2.5 ${done ? 'bg-emerald-50 text-emerald-700' : 'bg-brand-50 text-brand-700'}`}>{icon}</span>
+        <span className="orb h-10 w-10">{icon}</span>
         <Badge tone={done ? 'green' : 'slate'}>{done ? 'Ready' : 'To do'}</Badge>
       </div>
       <p className="mt-4 text-sm font-bold text-ink-900">{title}</p>

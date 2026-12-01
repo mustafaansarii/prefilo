@@ -67,23 +67,27 @@ export function fillToastChips(summary: FillToastSummary): Array<{ tone: ChipTon
 const CSS = `
   :host { all: initial; }
   .card {
-    --bg: #ffffff; --border: #e2e8f0; --text: #0f172a; --soft: #64748b; --chip: #f1f5f9; --track: #e2e8f0;
-    --brand: #2546d6; --ok: #16a34a; --ok-bg: #dcfce7; --warn: #d97706; --warn-bg: #fef3c7; --info-bg: #e0e7ff;
+    --bg: rgba(255, 255, 255, 0.94); --border: #e9defc; --text: #1a1033; --soft: #6b6480; --chip: #f3edff; --track: #ece4fb;
+    --brand: #7c3aed; --ok: #16a34a; --ok-bg: #dcfce7; --warn: #d97706; --warn-bg: #fef3c7;
+    --aurora: linear-gradient(100deg, #7c3aed 0%, #a046ec 55%, #c93fd6 100%);
+    --orb: linear-gradient(135deg, #f0509b 0%, #a046ec 60%, #6d4df2 100%);
     pointer-events: auto;
     position: relative;
     overflow: hidden;
     display: grid;
-    grid-template-columns: 36px 1fr auto;
+    grid-template-columns: 38px 1fr auto;
     column-gap: 12px;
     width: 364px;
     max-width: calc(100vw - 32px);
     box-sizing: border-box;
-    padding: 14px 12px 16px 14px;
+    padding: 15px 12px 17px 15px;
     border: 1px solid var(--border);
-    border-radius: 16px;
+    border-radius: 22px;
     background: var(--bg);
+    -webkit-backdrop-filter: blur(16px) saturate(140%);
+    backdrop-filter: blur(16px) saturate(140%);
     color: var(--text);
-    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06), 0 16px 40px rgba(15, 23, 42, 0.18);
+    box-shadow: 0 1px 2px rgba(76, 29, 149, 0.06), 0 18px 44px -8px rgba(109, 40, 217, 0.34);
     font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
     text-align: left;
     animation: jaa-in 220ms cubic-bezier(.21, 1.02, .73, 1);
@@ -91,22 +95,22 @@ const CSS = `
   .card.leaving { animation: jaa-out ${EXIT_MS}ms ease-in forwards; }
   @media (prefers-color-scheme: dark) {
     .card {
-      --bg: #111827; --border: #263143; --text: #f8fafc; --soft: #9aa7b8; --chip: #1f2937; --track: #263143;
-      --brand: #7c9cff; --ok: #4ade80; --ok-bg: #123524; --warn: #fbbf24; --warn-bg: #3b2a0b; --info-bg: #1e2a4a;
+      --bg: rgba(24, 16, 44, 0.94); --border: #3a2a63; --text: #f8f5ff; --soft: #b3a8cc; --chip: #2a1d4a; --track: #33245a;
+      --brand: #c4b0fd; --ok: #4ade80; --ok-bg: #123524; --warn: #fbbf24; --warn-bg: #3b2a0b;
       box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5);
     }
   }
   .icon {
     display: grid;
     place-items: center;
-    width: 36px;
-    height: 36px;
-    border-radius: 11px;
+    width: 38px;
+    height: 38px;
+    border-radius: 999px;
     background: var(--ok-bg);
     color: var(--ok);
   }
   .card.warn .icon { background: var(--warn-bg); color: var(--warn); }
-  .card.info .icon, .card.pending .icon { background: var(--info-bg); color: var(--brand); }
+  .card.info .icon, .card.pending .icon { background: var(--orb); color: #ffffff; }
   .spinner {
     width: 16px;
     height: 16px;
@@ -144,16 +148,15 @@ const CSS = `
   .note { margin: 7px 0 0; font-size: 11.5px; line-height: 1.4; color: var(--soft); }
   .actions { display: flex; gap: 6px; margin: 9px 0 0; }
   .review {
-    padding: 5px 11px;
+    padding: 6px 13px;
     border: 0;
     border-radius: 999px;
-    background: var(--brand);
+    background: var(--aurora);
     color: #ffffff;
     font: 600 11.5px/1.3 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
     cursor: pointer;
   }
   .review:hover { filter: brightness(1.08); }
-  @media (prefers-color-scheme: dark) { .review { color: #0b1220; } }
   .close {
     align-self: start;
     width: 24px;
@@ -177,8 +180,7 @@ const CSS = `
     animation: jaa-shrink var(--life, 8000ms) linear forwards;
   }
   .card.warn .bar i { background: var(--warn); }
-  .card.info .bar i { background: var(--brand); }
-  .card.pending .bar i { background: var(--brand); }
+  .card.info .bar i, .card.pending .bar i { background: var(--aurora); }
   .card.paused .bar i { animation-play-state: paused; }
   [hidden] { display: none !important; }
   @keyframes jaa-in { from { opacity: 0; transform: translateY(14px) scale(.97); } to { opacity: 1; transform: none; } }

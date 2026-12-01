@@ -71,7 +71,7 @@ export function AiProviderSettings({ settings, onPatch }: {
               role="radio"
               aria-checked={active}
               onClick={() => void choose(item.id)}
-              className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-2 text-xs font-semibold transition-colors ${active ? 'border-brand-500 bg-brand-600 text-white' : 'border-slate-200 bg-white text-ink-700 hover:border-brand-200 hover:bg-brand-50'}`}
+              className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-2 text-xs font-semibold transition-colors ${active ? 'border-transparent aurora-fill shadow-sm' : 'border-brand-200/80 bg-white/90 text-ink-700 hover:border-brand-300 hover:bg-brand-50 hover:text-brand-700'}`}
             >
               {item.name}
               {withKeys.has(item.id) && (
@@ -102,7 +102,6 @@ export function AiProviderSettings({ settings, onPatch }: {
           readOnly={!custom}
           placeholder="https://api.example.com/v1/chat/completions"
           hint={custom ? 'An OpenAI-compatible chat completions URL, or an Anthropic-style URL ending in /messages.' : undefined}
-          className={custom ? '' : 'bg-slate-50 text-slate-500'}
           onChange={(event) => void onPatch({ aiEndpoint: event.target.value, aiCustomEndpoint: event.target.value, aiProvider: 'openai-compatible' })}
         />
         <div>

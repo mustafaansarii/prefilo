@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import {
-  BriefcaseBusiness, Check, CircleAlert, FolderGit2, GraduationCap, Link2, Plus, Save, Trash2, UserRound, Wrench,
+  BriefcaseBusiness, Check, CircleAlert, FolderGit2, GraduationCap, Link2, Plus, Save, SlidersHorizontal, Trash2, UserRound, Wrench,
 } from 'lucide-react';
-import { Badge, Button, Card, TextAreaField, TextField } from './ui';
+import { Badge, Button, Card, SelectField, TextAreaField, TextField } from './ui';
 import { newId, type Contact, type Education, type Experience, type Preferences, type Profile, type Project } from '../types/profile';
 
 export function ProfileEditor({ profile, onSave }: { profile: Profile; onSave: (profile: Profile) => Promise<void> }) {
@@ -59,7 +59,7 @@ export function ProfileEditor({ profile, onSave }: { profile: Profile; onSave: (
 
   return (
     <div className="space-y-5">
-      <div className="sticky top-0 z-10 -mx-1 flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white/95 px-4 py-3 shadow-sm backdrop-blur">
+      <div className="surface sticky top-[88px] z-10 flex items-center justify-between gap-3 rounded-full py-2 pl-4 pr-2">
         <div className="flex items-center gap-2 text-xs text-slate-500">
           {dirty ? <Badge tone="amber"><CircleAlert size={12} /> Unsaved changes</Badge>
             : <Badge tone="green"><Check size={12} /> {savedAt ? `Saved at ${savedAt}` : 'All changes saved'}</Badge>}
@@ -106,7 +106,7 @@ export function ProfileEditor({ profile, onSave }: { profile: Profile; onSave: (
         <div className="space-y-4">
           {draft.experience.length === 0 && <p className="text-xs text-slate-500">No roles saved yet.</p>}
           {draft.experience.map((item) => (
-            <div key={item.id} className="rounded-xl border border-slate-200 bg-slate-50/60 p-4">
+            <div key={item.id} className="inset p-4 sm:p-5">
               <div className="mb-3 flex justify-end">
                 <Button variant="ghost" size="sm" onClick={() => remove('experience', item.id)}><Trash2 size={14} /> Remove</Button>
               </div>
@@ -116,8 +116,8 @@ export function ProfileEditor({ profile, onSave }: { profile: Profile; onSave: (
                 <TextField label="Location" value={item.location} onChange={(event) => updateExperience(item.id, { location: event.target.value })} />
                 <TextField label="Start (YYYY-MM)" value={item.startDate} onChange={(event) => updateExperience(item.id, { startDate: event.target.value })} />
                 <TextField label="End (YYYY-MM)" value={item.endDate} disabled={item.current} onChange={(event) => updateExperience(item.id, { endDate: event.target.value })} />
-                <label className="flex items-end gap-2 pb-2 text-xs text-slate-600">
-                  <input type="checkbox" checked={item.current} onChange={(event) => updateExperience(item.id, { current: event.target.checked, endDate: event.target.checked ? '' : item.endDate })} />
+                <label className="flex items-end gap-2 pb-3 text-xs font-medium text-ink-700">
+                  <input type="checkbox" className="h-4 w-4 accent-brand-600" checked={item.current} onChange={(event) => updateExperience(item.id, { current: event.target.checked, endDate: event.target.checked ? '' : item.endDate })} />
                   This is my current role
                 </label>
                 <div className="sm:col-span-2">
@@ -138,7 +138,7 @@ export function ProfileEditor({ profile, onSave }: { profile: Profile; onSave: (
       >
         <div className="space-y-4">
           {draft.education.map((item) => (
-            <div key={item.id} className="rounded-xl border border-slate-200 bg-slate-50/60 p-4">
+            <div key={item.id} className="inset p-4 sm:p-5">
               <div className="mb-3 flex justify-end">
                 <Button variant="ghost" size="sm" onClick={() => remove('education', item.id)}><Trash2 size={14} /> Remove</Button>
               </div>
@@ -159,9 +159,9 @@ export function ProfileEditor({ profile, onSave }: { profile: Profile; onSave: (
       <Card title="Skills" description="Press Enter to add a skill. Only skills you actually have." icon={<Wrench size={18} />}>
         <div className="flex flex-wrap gap-2">
           {draft.skills.map((skill) => (
-            <span key={skill} className="inline-flex items-center gap-1 rounded-full bg-brand-50 px-3 py-1.5 text-xs font-medium text-brand-700">
+            <span key={skill} className="inline-flex items-center gap-1.5 rounded-full bg-brand-100/80 py-1.5 pl-3 pr-2 text-xs font-semibold text-brand-800 ring-1 ring-brand-200/70">
               {skill}
-              <button type="button" aria-label={`Remove ${skill}`} className="text-brand-400 hover:text-brand-700" onClick={() => patch('skills', draft.skills.filter((item) => item !== skill))}>×</button>
+              <button type="button" aria-label={`Remove ${skill}`} className="flex h-4 w-4 items-center justify-center rounded-full text-brand-500 transition-colors hover:bg-brand-200 hover:text-brand-900" onClick={() => patch('skills', draft.skills.filter((item) => item !== skill))}>×</button>
             </span>
           ))}
         </div>
@@ -170,7 +170,8 @@ export function ProfileEditor({ profile, onSave }: { profile: Profile; onSave: (
           onChange={(event) => setSkillInput(event.target.value)}
           onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); addSkill(); } }}
           placeholder="Type a skill and press Enter"
-          className="mt-4 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100"
+          aria-label="Add a skill"
+          className="field mt-4 rounded-full px-4 py-2.5 text-sm"
         />
       </Card>
 
@@ -183,7 +184,7 @@ export function ProfileEditor({ profile, onSave }: { profile: Profile; onSave: (
       >
         <div className="space-y-4">
           {draft.projects.map((item) => (
-            <div key={item.id} className="rounded-xl border border-slate-200 bg-slate-50/60 p-4">
+            <div key={item.id} className="inset p-4 sm:p-5">
               <div className="mb-3 flex justify-end">
                 <Button variant="ghost" size="sm" onClick={() => remove('projects', item.id)}><Trash2 size={14} /> Remove</Button>
               </div>
@@ -201,26 +202,14 @@ export function ProfileEditor({ profile, onSave }: { profile: Profile; onSave: (
         </div>
       </Card>
 
-      <Card title="Job preferences" description="These fields are not read from your CV — fill them in yourself.">
+      <Card title="Job preferences" description="These fields are not read from your CV — fill them in yourself." icon={<SlidersHorizontal size={18} />}>
         <div className="grid gap-4 sm:grid-cols-2">
           <TextField label="Notice period" value={draft.preferences.noticePeriod} onChange={(event) => preference('noticePeriod', event.target.value)} />
           <TextField label="Expected salary" value={draft.preferences.expectedSalary} onChange={(event) => preference('expectedSalary', event.target.value)} />
           <TextField label="Current salary" value={draft.preferences.currentSalary} onChange={(event) => preference('currentSalary', event.target.value)} />
           <TextField label="Work authorization" placeholder="e.g. Yes — no sponsorship needed" value={draft.preferences.workAuthorization} onChange={(event) => preference('workAuthorization', event.target.value)} />
           <PreferenceSelect label="Require visa sponsorship (now or in future)" includeOpen={false} value={draft.preferences.requiresSponsorship ?? ''} onChange={(value) => preference('requiresSponsorship', value as Preferences['requiresSponsorship'])} />
-          <label className="block">
-            <span className="mb-1 block text-xs font-medium text-slate-600">Willing to relocate</span>
-            <select
-              value={draft.preferences.relocation}
-              onChange={(event) => preference('relocation', event.target.value as Preferences['relocation'])}
-              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100"
-            >
-              <option value="">Not specified</option>
-              <option value="yes">Yes</option>
-              <option value="no">No</option>
-              <option value="open">Open to discussion</option>
-            </select>
-          </label>
+          <PreferenceSelect label="Willing to relocate" value={draft.preferences.relocation} onChange={(value) => preference('relocation', value as Preferences['relocation'])} />
           <PreferenceSelect label="Work from office / onsite" value={draft.preferences.onsite} onChange={(value) => preference('onsite', value as Preferences['onsite'])} />
           <PreferenceSelect label="Comfortable with travel" value={draft.preferences.travel} onChange={(value) => preference('travel', value as Preferences['travel'])} />
           <PreferenceSelect label="Currently attending college" includeOpen={false} value={draft.preferences.currentlyAttendingCollege} onChange={(value) => preference('currentlyAttendingCollege', value as Preferences['currentlyAttendingCollege'])} />
@@ -241,18 +230,11 @@ function PreferenceSelect({ label, value, onChange, includeOpen = true }: {
   includeOpen?: boolean;
 }) {
   return (
-    <label className="block">
-      <span className="mb-1 block text-xs font-medium text-slate-600">{label}</span>
-      <select
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100"
-      >
-        <option value="">Not specified</option>
-        <option value="yes">Yes</option>
-        <option value="no">No</option>
-        {includeOpen && <option value="open">Open to discussion</option>}
-      </select>
-    </label>
+    <SelectField label={label} value={value} onChange={(event) => onChange(event.target.value)}>
+      <option value="">Not specified</option>
+      <option value="yes">Yes</option>
+      <option value="no">No</option>
+      {includeOpen && <option value="open">Open to discussion</option>}
+    </SelectField>
   );
 }
