@@ -1,7 +1,9 @@
 /// <reference types="vite/client" />
 import { parseHTML } from 'linkedom';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { looksLikeJobApplication } from '../services/auto-fill';
+import {
+  applicationFlowKey, blocksAutoFillStep, continuesApplicationStep, looksLikeJobApplication,
+} from '../services/auto-fill';
 import { hasExistingValue } from '../services/autofill';
 import type { DetectedField, FieldKind } from '../types/form';
 
@@ -99,6 +101,193 @@ describe('auto-fill detection', () => {
       </form>
     `;
     expect(looksLikeJobApplication('https://example.com/contact')).toBe(false);
+  });
+
+  it('does not auto-fill a university admission form on an /apply URL', () => {
+    document.body.innerHTML = `
+      <main>
+        <h1>Admission Application Form</h1>
+        <form>
+          <label>Full name <input name="name"></label>
+          <label>Email <input type="email" name="email"></label>
+          <label>University <input name="university"></label>
+          <label>Course <select name="course"><option>B.Tech</option></select></label>
+          <label>Graduation year <input name="year"></label>
+        </form>
+      </main>
+    `;
+    expect(looksLikeJobApplication('https://university.example/apply')).toBe(false);
+  });
+
+  it('does not auto-fill a scholarship form with education fields', () => {
+    document.body.innerHTML = `
+      <h1>Scholarship Application</h1>
+      <form>
+        <label>Name <input name="name"></label>
+        <label>Email <input type="email" name="email"></label>
+        <label>College <input name="college"></label>
+        <label>Degree <input name="degree"></label>
+        <label>CGPA <input name="cgpa"></label>
+      </form>
+    `;
+    expect(looksLikeJobApplication('https://example.org/scholarship/apply')).toBe(false);
+  });
+
+  it('does not auto-fill a feedback survey that asks about education', () => {
+    document.body.innerHTML = `
+      <h1>Student Feedback Survey</h1>
+      <form>
+        <label>Name <input name="name"></label>
+        <label>Email <input type="email" name="email"></label>
+        <label>University <input name="university"></label>
+        <label>How would you rate the course? <input name="rating"></label>
+      </form>
+    `;
+    expect(looksLikeJobApplication('https://example.com/survey')).toBe(false);
+  });
+
+  it('does not auto-fill the newsletter form on a careers listing page', () => {
+    document.body.innerHTML = `
+      <h1>Careers at Acme</h1>
+      <article>Senior Engineer. Apply through our portal.</article>
+      <footer>
+        <form>
+          <label>Email <input type="email" name="email"></label>
+          <label>Subscribe <input type="checkbox" name="subscribe"></label>
+        </form>
+      </footer>
+    `;
+    expect(looksLikeJobApplication('https://acme.example/careers')).toBe(false);
+  });
+
+  it('ignores a login panel that sits next to a real application form', () => {
+    document.body.innerHTML = `
+      <header>
+        <form>
+          <label>Email <input type="email" name="email"></label>
+          <label>Password <input type="password" name="password"></label>
+        </form>
+      </header>
+      <main>
+        <h1>Job Application</h1>
+        <form>
+          <label>Position applied for <input name="position"></label>
+          <label>Full name <input name="name"></label>
+          <label>Resume <input type="file" name="resume"></label>
+        </form>
+      </main>
+    `;
+    expect(looksLikeJobApplication('https://acme.example/careers/apply')).toBe(true);
+  });
+
+  it('treats a known ATS host as a job application', () => {
+    document.body.innerHTML = `
+      <form>
+        <label>First name <input name="first_name"></label>
+        <label>Email <input type="email" name="email"></label>
+        <label>Phone <input type="tel" name="phone"></label>
+        <label>Resume <input type="file" name="resume"></label>
+      </form>
+    `;
+    expect(looksLikeJobApplication('https://boards.greenhouse.io/acme/jobs/123')).toBe(true);
+  });
+
+  it('recognises the contact-only first step of a split application', () => {
+    document.body.innerHTML = `
+      <h1>Personal details</h1>
+      <form>
+        <label>First name <input name="first"></label>
+        <label>Email <input type="email" name="email"></label>
+        <label>Phone <input type="tel" name="phone"></label>
+        <button type="button">Continue</button>
+      </form>
+    `;
+    expect(looksLikeJobApplication('https://acme.example/careers/apply/123/personal')).toBe(true);
+  });
+
+  it('does not treat a job-alert signup as an applicant step', () => {
+    document.body.innerHTML = `
+      <form>
+        <label>Name <input name="name"></label>
+        <label>Email <input type="email" name="email"></label>
+        <label>Phone <input type="tel" name="phone"></label>
+        <button type="submit">Create alert</button>
+      </form>
+    `;
+    expect(looksLikeJobApplication('https://acme.example/careers')).toBe(false);
+  });
+
+  it('does not treat a contact form with a message box as an applicant step', () => {
+    document.body.innerHTML = `
+      <form>
+        <label>Name <input name="name"></label>
+        <label>Email <input type="email" name="email"></label>
+        <label>Phone <input type="tel" name="phone"></label>
+        <label>Message <textarea name="message"></textarea></label>
+      </form>
+    `;
+    expect(looksLikeJobApplication('https://acme.example/careers')).toBe(false);
+  });
+});
+
+describe('application flow memory', () => {
+  it('keeps one key for every step of an application', () => {
+    expect(applicationFlowKey('https://acme.example/careers/apply/123/personal'))
+      .toBe('acme.example/careers/apply/123');
+    expect(applicationFlowKey('https://acme.example/careers/apply/123/education'))
+      .toBe('acme.example/careers/apply/123');
+    expect(applicationFlowKey('https://acme.example/careers/apply/124/personal'))
+      .toBe('acme.example/careers/apply/124');
+    expect(applicationFlowKey('https://acme.example/careers')).toBe('acme.example/careers');
+  });
+
+  it('treats an ATS tenant as one flow', () => {
+    expect(applicationFlowKey('https://acme.wd3.myworkdayjobs.com/en-US/acme/job/123'))
+      .toBe('acme.wd3.myworkdayjobs.com');
+  });
+
+  it('trusts a one-question later step that has no job wording', () => {
+    document.body.innerHTML = `
+      <form><label>LinkedIn profile <input name="linkedin"></label></form>
+    `;
+    expect(looksLikeJobApplication('https://acme.example/careers/apply/2')).toBe(false);
+    expect(continuesApplicationStep()).toBe(true);
+  });
+
+  it('does not trust a login or newsletter step', () => {
+    document.body.innerHTML = `
+      <form><label>Password <input type="password" name="password"></label></form>
+    `;
+    expect(continuesApplicationStep()).toBe(false);
+
+    document.body.innerHTML = `
+      <form>
+        <label>Email <input type="email" name="email"></label>
+        <label>Subscribe <input type="checkbox" name="subscribe"></label>
+      </form>
+    `;
+    expect(continuesApplicationStep()).toBe(false);
+  });
+});
+
+describe('auto-fill step guard', () => {
+  it('blocks a login or payment step even after a job form was recognised', () => {
+    document.body.innerHTML = `
+      <form>
+        <label>Card number <input name="card"></label>
+        <label>CVV <input name="cvv"></label>
+      </form>
+    `;
+    expect(blocksAutoFillStep()).toBe(true);
+  });
+
+  it('lets a normal wizard step continue', () => {
+    document.body.innerHTML = `
+      <form>
+        <label>Are you legally authorised to work here? <input type="radio" name="auth"></label>
+      </form>
+    `;
+    expect(blocksAutoFillStep()).toBe(false);
   });
 });
 

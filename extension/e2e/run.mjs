@@ -255,6 +255,11 @@ async function main() {
     await wait(6000);
     check('leaves an ordinary contact form empty', await contact.evaluate(`${VALUE('#name')} + ${VALUE('#email')} + ${VALUE('#phone')}`) === '');
 
+    const admission = await browser.open(`${site}/fixtures/admission-form.html`);
+    await wait(6000);
+    check('leaves a university admission form empty',
+      await admission.evaluate(`${VALUE('#name')} + ${VALUE('#email')} + ${VALUE('#college')}`) === '');
+
     console.log('Repeated work experience');
     const history = await browser.open(`${site}/fixtures/work-history.html`);
     const [t1, t2, t3, c1, c2, c3] = await Promise.all(['#t1', '#t2', '#t3', '#c1', '#c2', '#c3'].map((id) => history.until(VALUE(id), 40_000)));
